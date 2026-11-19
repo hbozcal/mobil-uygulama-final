@@ -13,5 +13,6 @@ Hedef kullanıcı: müzeleri, ören yerlerini ve sokaktaki anıtları gezen öğ
 - `docs/hafta-1-rapor.md` — 1. hafta raporu
 - `docs/ai-gunlugu.md` — büyüyen AI günlüğü
 - `docs/kagit-cizim.md` — AI’siz kağıt çizim için şablon (fotoğrafı siz çekeceksiniz)
+- `docs/taslak-arayuz.png` — üç ekranlık sade taslak (Çek, Sonuç, Kayıtlarım)
 
 Kişisel teknik kısıt eğitmen tarafından atanacaktır. Atanınca bu dosyadaki “Kişisel kısıt” bölümü güncellenir.

@@ -20,7 +20,8 @@
 - [x] 3 persona + gerçek dışı varsayım düzeltmeleri
 - [x] AI önerisi / benim değişikliğim / neden tablosu
 - [ ] Kişisel kısıt — eğitmen henüz atamadı; plan paragrafı aşağıda, atanınca değiştirilecek
-- [x] Git deposu ve ilk commit (uzak bağlantı siz push ettikten sonra buraya yazılacak)
+- [x] Git deposu ve ilk commit: https://github.com/hbozcal/mobil-uygulama-final
+- [x] Taslak arayüz (3 ekran): `docs/taslak-arayuz.png`
 - [x] AI günlüğü: 3 satır
 
 ## Problem cümlesi ve hedef kullanıcı
