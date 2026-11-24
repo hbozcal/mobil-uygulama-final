@@ -52,10 +52,11 @@ Tasarım: `design/prototype.html` (Figma frame düzeninde etkileşimli prototip)
 
 | Uygulama | Ne yapıyor | Zayıf yön (mahalle WhatsApp yerine) |
 | --- | --- | --- |
-| Nextdoor | Mahalle sosyal ağı, duyuru, öneri | Sosyal duvar ağır; ihtiyaç/teklif birincil değil; TR’de yaygın değil |
-| Letgo / Sahibinden (yerel al-sat) | İkinci el satış | Satış odaklı; ödünç / yardım / “benim var kullanın” modeli yok |
+| Nextdoor | Mahalle sosyal ağı, duyuru, öneri | Sosyal duvar ağır; ihtiyaç/teklif birincil değil; TR’de zayıf |
+| Naberise | TR komşuluk / yardım / etkinlik | Etkinlik ve keşif ağır; WhatsApp’taki acil “kimde var?” ritmini sade karşılamıyor |
+| Letgo / Sahibinden | İkinci el satış | Satış odaklı; ödünç / “benim var kullanın” modeli yok |
 
-**Fark cümlesi:** KomşuKapısı satış veya sosyal duvar değil; mahallede ihtiyaç ve teklifi durumlu ilan olarak birleştirir, telefonu gizler, tamamlanınca kapatır.
+**Fark cümlesi:** KomşuKapısı satış veya sosyal duvar değil; mahalle WhatsApp grubundaki ihtiyaç–teklifi durumlu ilan olarak tutar, telefonu gizler, tamamlanınca kapatır.
 
 ## Mimari diyagram
 

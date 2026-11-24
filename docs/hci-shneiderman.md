@@ -14,10 +14,11 @@
 - Favori mahalle: tek mahalle varsayılan; çoklu mahalle V2.
 
 ## 3. Bilgilendirici geri bildirim
-- Yayın: “İlanın mahalle akışında.”
-- Yanıt: “Ayşe yanıtladı — Mesajlar’da.”
-- Ağ yok: “Şu an gönderilemedi. Taslak kaydedildi.”
-- Boş akış: “Bu mahallede açık ilan yok. İlk ihtiyacı veya teklifi sen yaz.”
+([Ajan 3](eabb6b6e-8e4f-435d-8d2e-74dafd201f50) mikro metinleri)
+- Yayın: “İlanın mahallene düştü.” · “Komşular yakında görebilir.”
+- Yanıt: “[İsim] ilanına yanıt verdi.” · CTA: “Yanıtı aç”
+- Ağ yok: “Bağlantı yok — değişiklikler kaydedilmedi.” · “Taslak olarak saklandı” · “Yeniden dene”
+- Boş akış: “Mahallende henüz ilan yok.” · CTA: “İlan oluştur”
 
 ## 4. Diyalog kapanışı
 - İlan ver → önizleme → yayın → durum Açık.
