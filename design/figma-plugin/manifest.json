@@ -1,0 +1,9 @@
+{
+  "name": "KomşuKapısı — Hafta 2 Ekranlar",
+  "id": "komsu-kapisi-hafta2-screens",
+  "api": "1.0.0",
+  "main": "code.js",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": { "allowedDomains": ["none"] }
+}
