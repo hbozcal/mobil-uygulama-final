@@ -7,3 +7,10 @@ local.properties
 keystore.properties
 .DS_Store
 Thumbs.db
+node_modules/
+app/node_modules/
+.expo/
+dist/
+*.log
+.env
+.env.*

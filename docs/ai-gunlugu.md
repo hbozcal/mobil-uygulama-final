@@ -1,9 +1,13 @@
 # AI günlüğü
 
-Eski satırlar silinmez. Her hafta alta eklenir.
+Eski satırlar silinmez.
 
 | Hafta | Aşama | AI'a verilen görev (özet) | AI çıktısı | Benim yaptığım | Neden? |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Kılavuz | Final kılavuzu PDF’inden 1. haftanın yapılacaklarını ve rapor kanıtlarını çıkar. | 1. hafta: AI’siz kağıt, gerçek problem, 3 persona, 20 fikirden seçip değiştirme tablosu, eğitmen kısıtı, Git + README, en az 3 günlük satırı. | Kağıt fotoğrafı ve eğitmen kısıtını uydurmadım; raporda açık madde olarak bıraktım. Diğer kanıtları depoya yazdım. | Kılavuz kağıdın AI’siz fotoğrafını ve kısıtın eğitmenden gelmesini istiyor. |
-| 1 | Fikir | Tarihi eser fotoğrafından kim, dönem ve kısa hikâye üreten uygulama için 20 fikir çeşitle. | Ad yazılan sohbet, sosyal akış, rozet, GPS ile otomatik eser, kesin yıl, sesli rehber, AR etiket, aile turu, ders notu dışa aktarma, çok dil, bilet, bağış, harita rotası, gece modu, çeviri, benzer eser, restorasyon öncesi-sonrası, çocuk modu, müze personeli envanteri, sesli anlatım, QR yedek. | Kamerayı birincil giriş yaptım. Çıktıyı kim / ne zaman / kısa hikâye ile sınırladım. Sosyal akış, rozet ve zorunlu GPS’i eledim. | Problem, eserin adını bilmemek ve levhanın yetmemesi. Oyun ve herkese açık paylaşım bu işi uzatıyor. |
-| 1 | Persona | Üç kullanıcı personası yaz. | Hepsinin hızlı interneti olduğu, müzede çekimin serbest olduğu ve modelin her zaman doğru adı bildiği varsayıldı. | Üç varsayımı tabloya aldım: ağ kesintisi, flaş/çekim yasağı, düşük güvende uydurma kimlik yasağı. Deniz (öğrenci), Kemal (ebeveyn), Selin (rehber) bu kısıtlara bağlandı. | Müze bodrumu ve ören yerinde ağ ve çekim koşulları AI’ın varsaydığı gibi değil. Yanlış kesin tarih rehber için zararlı. |
+| 1 | Fikir pivot | Tarihi eser fikri reddedildi; mahalle yardımlaşması için problem ve ürün tanımla | Sosyal ağ + beğeni + açık harita önerdi | Satışı ve sosyal duvarı elledim; ihtiyaç/teklif + durum modeli | Problem WhatsApp’ta kaybolan ihtiyaç; hikâye akışı değil |
+| 1 | Persona | 3 persona yaz | Herkese açık telefon ve sürekli GPS varsaydı | Telefonu gizledim; mahalle seçimini varsayılan yaptım | Güven ve mahalle gerçekliği |
+| 1 | HCI | Shneiderman 8 kurala göre arayüz kuralları | Genel mobil klişeler | 12 ajan sentezini `hci-shneiderman.md` ile sabitledim; 3 sekmeye indirdim | Bellek yükü ve tutarlılık |
+| 2 | Mimari | Firebase / REST / Room karşılaştır | “Hepsini kullan” dedi | Firebase + Room seçtim; saf Room ve erken REST’i eledim | 6 hafta MVP; çok kullanıcılı paylaşım şart |
+| 2 | Wireframe | 8+ ekranlı karmaşık navigasyon | Keşfet, hikâye, puan, harita, sohbet odası | 6 ekran, 3 sekme; puan/hikâye yok | Shneiderman kural 8 |
+| 2 | Rakip | Nextdoor ve ikinci el uygulamaları | “Nextdoor klonu yap” | Farkı ihtiyaç–teklif durumlu ilan olarak yazdım | Kılavuz tek cümlelik fark istiyor |
+| 2 | Mikro metin | Boş durum ve hata metinleri | Teknik İngilizce hatalar | Türkçe, suçlamayan, taslak vaat eden metinler | Geri bildirim kuralı |

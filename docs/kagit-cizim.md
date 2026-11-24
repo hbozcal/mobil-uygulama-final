@@ -1,13 +1,11 @@
-# AI’siz kağıt tasarım
+# AI’siz kağıt tasarım — KomşuKapısı
 
-Kılavuz: 30 dakika AI ve telefon kapalıyken kağıda çizin, fotoğrafını çekin. Bu dosya hatırlatmadır. Çizimi siz yapın; fotoğrafı `docs/kagit-tasarim.jpg` olarak ekleyin.
+Kılavuz: 30 dakika AI ve telefon kapalıyken çizin; fotoğrafı `docs/kagit-tasarim.jpg` olarak ekleyin.
 
-Kağıtta olması gerekenler:
+Kağıtta olsun:
 
-1. Problem — Levha yok ya da anlaşılmıyor; ziyaretçi kim / ne zaman / hikâye sorusuna cevap alamıyor.
-2. Kullanıcı — Öğrenci, ailesiyle gezen yetişkin, rehber.
-3. Çözüm — Kamerayla çek, üç parçalı kısa metin al.
-4. Üç ana ekran — Çek, Sonuç, Kayıtlarım.
-5. Temel akış — Aç → kamera izni → çek → sonuç (kim, dönem, hikâye, güven) → kaydet veya tekrar çek.
-
-Sonuç ekranında düşük güven için ayrı kutu: “Emin değilim, sanatçı adı vermiyorum.”
+1. Problem — WhatsApp mahalle grubunda ihtiyaç/teklif kayboluyor.
+2. Kullanıcı — komşu (ihtiyaç), komşu (teklif), site yöneticisi/temsilci.
+3. Çözüm — ihtiyaç ve teklif ilanı; mahalle akışı; yanıt; tamamla.
+4. Üç ana ekran — Mahalle, İlan yaz, İlanlarım.
+5. Akış — Aç → mahalle seç → akış → ilan detay → yanıtla → tamamlandı.
