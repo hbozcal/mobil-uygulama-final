@@ -46,7 +46,12 @@ Açılış → Mahalle seç / Giriş → Mahalle akışı ⇄ İlan yaz
 | Mesajlar | Kısa düzenleme; spam yok |
 | İlanlarım / Profil | Tamamla, düzenle, gizlilik |
 
-Tasarım: `design/prototype.html` (Figma frame düzeninde etkileşimli prototip). Görsel özet: `design/ekran-akisi.png`.
+Tasarım:
+- Figma dosyası: https://www.figma.com/design/5S1tVJ48VMAsR8FPHgC5ZG/Untitled
+- Ekran PNG’leri (Figma’ya sürükle): `design/figma-screens/`
+- Etkileşimli HTML: `design/prototype.html`
+- Akış özeti: `design/ekran-akisi.png`
+- Figma adımları: `design/FIGMA.md`
 
 ## Rakip incelemesi
 
