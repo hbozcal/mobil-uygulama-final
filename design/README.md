@@ -1,18 +1,14 @@
-# Tasarım teslimi
+# Tasarım — KomşuKapısı (Hafta 2)
 
-Kılavuz Hafta 2: Figma, Canva veya elle çizim kabul eder.
-
-## Bu klasörde
-
-| Dosya | Rol |
+| Yol | Rol |
 | --- | --- |
-| `prototype.html` | Figma frame düzeninde 6 ekranlı etkileşimli prototip (tarayıcıda aç) |
-| `ekran-akisi.png` | Ekranlar arası oklarla akış özeti |
+| `prototype.html` | Etkileşimli 6 ekran + HCI paneli |
+| `ekran-akisi.png` | 6’lı board / akış özeti |
+| `figma-screens/` | Tek ekran PNG’leri |
+| `figma-plugin/` | Figma eklentisi (manifest + code.js) |
+| `FIGMA.md` | Figma adımları |
+| `scripts/make_hci_ui.py` | PNG üretici |
+| `scripts/figma-verify.ps1` | Token doğrulama |
+| `fonts/` | Fraunces + Source Sans 3 |
 
-## Figma’ya alma
-
-1. `prototype.html` dosyasını Chrome’da aç.
-2. Her telefon çerçevesinin ekran görüntüsünü al.
-3. Figma’da 390×844 frame’ler oluşturup görselleri yerleştir; oklarla akışı bağla.
-
-HCI kuralları: `../docs/hci-shneiderman.md`
+Kurallar: `../docs/hci-shneiderman.md`

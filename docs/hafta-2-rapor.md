@@ -12,8 +12,9 @@ Kodlamadan önce ekran akışı, rakip farkı, mimari seçimi ve veri modelini s
 
 ## 2. Tamamlananlar
 
-- 6 ekran wireframe + akış (`design/ekran-akisi.png`, `design/prototype.html`)
-- 2 rakip incelemesi
+- 6 ekran HCI tasarımı + akış (`design/ekran-akisi.png`, `design/prototype.html`, `design/figma-screens/`)
+- Figma dosyası + eklenti (`design/figma-plugin/`)
+- 2+ rakip incelemesi ve fark cümlesi
 - Mimari diyagram + 3 seçenek karşılaştırması
 - Veri modeli
 - Expo açılış ekranı (`app/`)
@@ -32,33 +33,36 @@ Kodlamadan önce ekran akışı, rakip farkı, mimari seçimi ve veri modelini s
 ## Ekran akışı (6 ekran)
 
 ```
-Açılış → Mahalle seç / Giriş → Mahalle akışı ⇄ İlan yaz
-                ↓                    ↓
-           İlan detay → Yanıt / Mesaj → İlanlarım / Profil
+Açılış → Mahalle akışı ⇄ İlan yaz
+              ↓
+         İlan detay → Mesaj → İlanlarım
 ```
 
 | Ekran | Tek iş |
 | --- | --- |
 | Açılış | Marka + güven sinyali |
 | Mahalle akışı | İhtiyaç/teklif kartlarını tara |
-| İlan yaz | Tür seç → başlık → kategori → isteğe foto |
+| İlan yaz | Tür seç → başlık → kategori → yayın |
 | İlan detay | Durum + yanıtla (numara gizli) |
-| Mesajlar | Kısa düzenleme; spam yok |
-| İlanlarım / Profil | Tamamla, düzenle, gizlilik |
+| Mesaj | Kısa düzenleme; spam yok |
+| İlanlarım | Tamamla, düzenle, gizlilik |
 
-Tasarım:
-- Figma dosyası: https://www.figma.com/design/5S1tVJ48VMAsR8FPHgC5ZG/Untitled
-- Ekran PNG’leri (Figma’ya sürükle): `design/figma-screens/`
+**Tasarım kanıtları**
+
+- Figma: https://www.figma.com/design/5S1tVJ48VMAsR8FPHgC5ZG/Untitled
+- Eklenti: `design/figma-plugin/manifest.json` (Plugins → Development → Import)
+- PNG set: `design/figma-screens/`
 - Etkileşimli HTML: `design/prototype.html`
 - Akış özeti: `design/ekran-akisi.png`
-- Figma adımları: `design/FIGMA.md`
+- Rehber: `design/FIGMA.md`
+- HCI kurallar: `docs/hci-shneiderman.md`
 
 ## Rakip incelemesi
 
 | Uygulama | Ne yapıyor | Zayıf yön (mahalle WhatsApp yerine) |
 | --- | --- | --- |
 | Nextdoor | Mahalle sosyal ağı, duyuru, öneri | Sosyal duvar ağır; ihtiyaç/teklif birincil değil; TR’de zayıf |
-| Naberise | TR komşuluk / yardım / etkinlik | Etkinlik ve keşif ağır; WhatsApp’taki acil “kimde var?” ritmini sade karşılamıyor |
+| Naberise | TR komşuluk / yardım / etkinlik | Etkinlik ve keşif ağır; acil “kimde var?” ritmini sade karşılamıyor |
 | Letgo / Sahibinden | İkinci el satış | Satış odaklı; ödünç / “benim var kullanın” modeli yok |
 
 **Fark cümlesi:** KomşuKapısı satış veya sosyal duvar değil; mahalle WhatsApp grubundaki ihtiyaç–teklifi durumlu ilan olarak tutar, telefonu gizler, tamamlanınca kapatır.
@@ -73,6 +77,8 @@ UI (React Native / Expo)
       → Room (çevrimdışı taslak ve son akış önbelleği)
 ```
 
+Ayrıntı: `docs/mimari-diyagram.md`
+
 ## Üç mimari karşılaştırma
 
 | | Firebase | REST API (kendi sunucu) | Yalnızca Room / SQLite |
@@ -81,7 +87,7 @@ UI (React Native / Expo)
 | Eksi | Maliyet/kurallar dikkat ister | Backend + barındırma zamanı | Komşular arası paylaşım yok |
 | Kısıt etkisi | Kamera fotoğrafı Storage’a; offline taslak Room | Offline için yine yerel cache gerekir | Tek başına mahalle ağı olmaz |
 
-**Seçim:** Firebase + Room. Gerekçe: MVP’de mahalle ilanı gerçek zamanlı olmalı; kendi REST’i yazmak 6 haftayı yer. Room, eğitmen offline/kamera kısıtı verirse taslak ve son bakılan akışı tutar. Yalnızca Room seçilmez çünkü yardımlaşma çok kullanıcılıdır. Saf REST seçilmez çünkü ilk sürümde sunucu maliyeti ve süre riski yüksektir.
+**Seçim:** Firebase + Room. Gerekçe: MVP’de mahalle ilanı gerçek zamanlı olmalı; kendi REST’i yazmak 6 haftayı yer. Room, eğitmen offline/kamera kısıtı verirse taslak ve son bakılan akışı tutar.
 
 ## Veri modeli
 
@@ -94,11 +100,11 @@ UI (React Native / Expo)
 | reports | id, listingId, reason, byUserId | sistem / moderasyon |
 | drafts (Room) | localId, payloadJson, updatedAt | yalnızca cihaz |
 
-Erişim: telefon numarası `users.phonePrivate`; ilan ve yanıtta görünmez. Tamamlanan ilan `status=closed`.
+Telefon numarası `users.phonePrivate`; ilan ve yanıtta görünmez. Tamamlanan ilan `status=closed`.
 
 ## Açılış ekranı
 
-`app/` altında Expo projesi; splash’ta KomşuKapısı markası. Ekran görüntüsü: `docs/acilis-ekrani.png`.
+`app/` altında Expo; splash’ta KomşuKapısı. Kanıt: `docs/acilis-ekrani.png`.
 
 ## AI günlüğü
 

@@ -14,3 +14,7 @@ dist/
 *.log
 .env
 .env.*
+!.env.example
+design/figma-plugin/screens.json
+**/__pycache__/
+*.pyc

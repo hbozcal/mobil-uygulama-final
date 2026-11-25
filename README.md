@@ -6,7 +6,7 @@ Mahalle sakinlerinin WhatsApp grupları yerine ihtiyaç ve teklif ilanlarını d
 
 Mahalle WhatsApp gruplarında “matkap lazım”, “benim var kullanabilirsiniz” gibi mesajlar akışta kayboluyor. Kim ne istedi, kim ne teklif etti, iş bitti mi belli olmuyor. KomşuKapısı ihtiyacı ve teklifi ayrı ilan türü olarak kaydeder; mahalle akışında aranır, yanıtlanır ve tamamlanınca kapanır.
 
-Hedef kullanıcı: aynı mahalledeki komşular — özellikle eşya ödünç almak/vermek, küçük ihtiyaç duyurmak ve güvenli şekilde yanıt vermek isteyenler.
+Hedef kullanıcı: aynı mahalledeki komşular — eşya ödünç almak/vermek, küçük ihtiyaç duyurmak ve güvenli şekilde yanıt vermek isteyenler.
 
 ## Depo
 
@@ -18,17 +18,20 @@ https://github.com/hbozcal/mobil-uygulama-final
 
 | Dosya | İçerik |
 | --- | --- |
-| `docs/hafta-1-rapor.md` | Problem, persona, fikir tablosu, kısıt |
-| `docs/hafta-2-rapor.md` | Wireframe, rakip, mimari, veri modeli |
-| `docs/ai-gunlugu.md` | Büyüyen AI günlüğü |
-| `docs/hci-shneiderman.md` | 12 ajan sentezi (8 altın kural) |
-| `docs/kagit-cizim.md` | AI’siz kağıt şablonu |
-| `docs/Hafta-1-Rapor.pdf` / `docs/Hafta-2-Rapor.pdf` | Teslim PDF’leri |
-| `design/prototype.html` | Figma benzeri etkileşimli arayüz |
-| `design/ekran-akisi.png` | 6 ekran + akış |
-| `app/` | Açılış ekranı çalışan Expo iskeleti |
+| `docs/hafta-1-rapor.md` / `Hafta-1-Rapor.pdf` | Problem, persona, fikir tablosu |
+| `docs/hafta-2-rapor.md` / `Hafta-2-Rapor.pdf` | Wireframe, rakip, mimari, veri modeli |
+| `docs/ai-gunlugu.md` | AI günlüğü |
+| `docs/hci-shneiderman.md` | Shneiderman 8 kural sentezi |
+| `docs/mimari-diyagram.md` | Mimari notları |
+| `design/prototype.html` | Etkileşimli 6 ekran |
+| `design/figma-screens/` | HCI ekran PNG’leri |
+| `design/figma-plugin/` | Figma’ya ekran + Prototype basan eklenti |
+| `design/FIGMA.md` | Figma adımları |
+| `app/` | Expo açılış ekranı |
 
-## Seçilen mimari (Hafta 2)
+Figma: https://www.figma.com/design/5S1tVJ48VMAsR8FPHgC5ZG/Untitled
+
+## Mimari (Hafta 2)
 
 UI → ViewModel → Repository → Firebase (Auth + Firestore + Storage) + Room (çevrimdışı önbellek)
 

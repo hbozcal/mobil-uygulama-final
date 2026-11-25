@@ -3,19 +3,20 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>KomşuKapısı — Figma frame prototip</title>
+<title>KomşuKapısı — HCI etkileşimli prototip</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
 <style>
   :root {
     --bg: #e8eee6;
-    --paper: #f7faf6;
+    --paper: #f3f6f2;
     --ink: #1c2b24;
     --muted: #5c6d64;
     --need: #c45c26;
     --offer: #2f6f5e;
     --line: #c9d4cc;
-    --brand: #1c2b24;
+    --soft: #e8eee6;
+    --cream: #faf7f0;
   }
   * { box-sizing: border-box; }
   body {
@@ -23,17 +24,18 @@
     font-family: "Source Sans 3", sans-serif;
     color: var(--ink);
     background:
-      radial-gradient(ellipse at 10% 0%, #d5e4d8 0%, transparent 50%),
-      radial-gradient(ellipse at 90% 20%, #e4d8c8 0%, transparent 45%),
+      radial-gradient(ellipse at 8% 0%, #d5e4d8 0%, transparent 48%),
+      radial-gradient(ellipse at 92% 18%, #e8d7c6 0%, transparent 42%),
       var(--bg);
     min-height: 100vh;
   }
   header {
-    padding: 28px 40px 8px;
+    padding: 28px 40px 12px;
     display: flex;
     justify-content: space-between;
     align-items: end;
     gap: 16px;
+    flex-wrap: wrap;
   }
   header h1 {
     font-family: Fraunces, serif;
@@ -41,29 +43,35 @@
     margin: 0;
     letter-spacing: -0.02em;
   }
-  header p { margin: 6px 0 0; color: var(--muted); max-width: 520px; }
+  header p { margin: 6px 0 0; color: var(--muted); max-width: 560px; line-height: 1.45; }
   .badge {
-    background: var(--brand);
-    color: #f3f6f2;
+    background: var(--ink);
+    color: var(--paper);
     padding: 10px 14px;
     font-size: 13px;
     font-weight: 600;
   }
-  .board {
+  .stage {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: 420px 1fr;
     gap: 28px;
-    padding: 24px 40px 60px;
+    padding: 12px 40px 48px;
+    align-items: start;
   }
-  .frame {
+  @media (max-width: 900px) {
+    .stage { grid-template-columns: 1fr; }
+  }
+  .device {
     background: #2a3530;
     border-radius: 36px;
     padding: 14px;
     box-shadow: 0 18px 40px rgba(28, 43, 36, 0.18);
+    position: sticky;
+    top: 16px;
   }
-  .frame h2 {
+  .device .label {
     color: #d7e0da;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -72,31 +80,27 @@
   .phone {
     background: var(--paper);
     border-radius: 28px;
-    min-height: 560px;
+    height: 720px;
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    position: relative;
   }
+  .screen { display: none; flex-direction: column; height: 100%; }
+  .screen.on { display: flex; }
   .status {
-    height: 28px;
+    height: 32px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 0 18px;
-    font-size: 11px;
-    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
   }
-  .top {
-    padding: 8px 18px 14px;
-    border-bottom: 1px solid var(--line);
-  }
-  .top .brand {
-    font-family: Fraunces, serif;
-    font-size: 22px;
-    margin: 0;
-  }
+  .top { padding: 8px 18px 12px; border-bottom: 1px solid var(--line); }
+  .top .brand { font-family: Fraunces, serif; font-size: 22px; margin: 0; }
   .top .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
-  .content { padding: 14px 16px 18px; flex: 1; }
+  .content { padding: 14px 16px 18px; flex: 1; overflow: auto; }
   .tabs {
     display: grid;
     grid-template-columns: 1fr 1fr 1fr;
@@ -104,271 +108,333 @@
     background: #fff;
   }
   .tabs button {
-    border: 0;
-    background: transparent;
-    padding: 14px 8px;
-    font: inherit;
-    font-weight: 600;
-    color: var(--muted);
-    cursor: pointer;
+    border: 0; background: transparent; padding: 14px 8px;
+    font: inherit; font-weight: 600; color: var(--muted); cursor: pointer;
   }
   .tabs button.active { color: var(--ink); box-shadow: inset 0 2px 0 var(--ink); }
   .chip {
-    display: inline-block;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    padding: 4px 8px;
-    border: 1px solid currentColor;
+    display: inline-block; font-size: 11px; font-weight: 700;
+    letter-spacing: 0.04em; padding: 4px 8px; border: 1px solid currentColor;
   }
-  .chip.need { color: var(--need); }
-  .chip.offer { color: var(--offer); }
+  .chip.need { color: var(--need); background: #f8ebe3; }
+  .chip.offer { color: var(--offer); background: #e5f0ec; }
   .card {
-    border: 1px solid var(--line);
-    background: #fff;
-    padding: 12px;
-    margin-bottom: 10px;
+    border: 1px solid var(--line); background: #fff; padding: 12px 12px 12px 14px;
+    margin-bottom: 10px; border-left: 4px solid var(--line); cursor: pointer; text-align: left; width: 100%;
+    font: inherit; color: inherit;
   }
-  .card h3 { margin: 8px 0 4px; font-size: 16px; font-family: Fraunces, serif; }
+  .card.need { border-left-color: var(--need); }
+  .card.offer { border-left-color: var(--offer); }
+  .card h3 { margin: 8px 0 4px; font-size: 16px; font-family: "Source Sans 3", sans-serif; font-weight: 700; }
   .card .meta { color: var(--muted); font-size: 12px; }
   .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    border: 0;
-    background: var(--ink);
-    color: #f3f6f2;
-    font: inherit;
-    font-weight: 700;
-    padding: 14px;
-    cursor: pointer;
-    margin-top: 10px;
+    display: inline-flex; align-items: center; justify-content: center; width: 100%;
+    border: 0; background: var(--ink); color: var(--paper); font: inherit; font-weight: 700;
+    padding: 14px; cursor: pointer; margin-top: 10px;
   }
-  .btn.ghost {
-    background: transparent;
-    color: var(--ink);
-    border: 1px solid var(--ink);
-  }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
   .btn.need { background: var(--need); }
   .btn.offer { background: var(--offer); }
   .filters { display: flex; gap: 8px; margin-bottom: 12px; }
   .filters button {
-    border: 1px solid var(--line);
-    background: #fff;
-    padding: 8px 10px;
-    font: inherit;
-    font-size: 13px;
-    cursor: pointer;
+    border: 1px solid var(--line); background: #fff; padding: 8px 12px;
+    font: inherit; font-size: 13px; cursor: pointer;
   }
-  .filters button.on { border-color: var(--ink); font-weight: 700; }
+  .filters button.on { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 700; }
   .splash {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    text-align: center;
-    padding: 32px;
+    flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; padding: 28px 24px;
     background:
-      linear-gradient(160deg, #f7faf6 0%, #e4efe6 55%, #f0e6d8 100%);
+      radial-gradient(ellipse at 20% 10%, rgba(47,111,94,.18), transparent 50%),
+      radial-gradient(ellipse at 90% 80%, rgba(196,92,38,.12), transparent 45%),
+      var(--soft);
   }
   .splash .mark {
-    width: 72px; height: 72px;
-    border: 3px solid var(--ink);
-    display: grid; place-items: center;
-    font-family: Fraunces, serif;
-    font-size: 28px;
-    margin-bottom: 18px;
+    width: 72px; height: 72px; border: 3px solid var(--ink);
+    display: grid; place-items: center; font-family: Fraunces, serif; font-size: 28px; margin-bottom: 16px; background: var(--paper);
   }
   .splash h1 { font-family: Fraunces, serif; font-size: 28px; margin: 0 0 8px; }
-  .splash p { color: var(--muted); margin: 0; }
-  label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin: 10px 0 4px; }
+  .splash p { color: var(--muted); margin: 0 0 18px; }
+  .trust {
+    width: 100%; text-align: left; border: 1px solid var(--line); background: var(--paper);
+    padding: 10px 12px; margin-bottom: 8px;
+  }
+  .trust strong { display: block; font-size: 13px; }
+  .trust span { font-size: 12px; color: var(--muted); }
+  label { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin: 10px 0 4px; letter-spacing: .04em; }
   input, textarea, select {
-    width: 100%;
-    border: 1px solid var(--line);
-    background: #fff;
-    padding: 12px;
-    font: inherit;
+    width: 100%; border: 1px solid var(--line); background: #fff; padding: 12px; font: inherit;
   }
   .note {
-    font-size: 12px;
-    color: var(--muted);
-    border-left: 3px solid var(--line);
-    padding-left: 10px;
-    margin: 12px 0;
+    font-size: 12px; color: var(--muted); border: 1px solid var(--line);
+    background: var(--soft); padding: 10px 12px; margin: 12px 0;
   }
+  .safe {
+    border: 1px solid var(--line); background: var(--cream); padding: 12px; margin: 12px 0;
+  }
+  .safe small { color: var(--need); font-weight: 700; }
   .row { display: flex; gap: 8px; }
   .row > * { flex: 1; }
   .toast {
-    background: #1c2b24;
-    color: #f3f6f2;
-    padding: 10px 12px;
-    font-size: 13px;
-    margin-top: 8px;
+    background: #1c2b24; color: #f3f6f2; padding: 10px 12px; font-size: 13px; margin-top: 8px;
   }
+  .toast .undo { opacity: .75; font-size: 12px; margin-top: 4px; }
+  .loc {
+    display: inline-block; margin-top: 6px; border: 1px solid var(--offer);
+    background: var(--soft); color: var(--offer); font-size: 12px; padding: 4px 8px;
+  }
+  .banner {
+    border: 1px solid var(--need); background: var(--cream); padding: 12px; margin-top: 8px;
+  }
+  .banner strong { color: var(--need); }
+  .msg {
+    max-width: 86%; padding: 12px; margin-bottom: 10px; border: 1px solid var(--line); background: #fff;
+  }
+  .msg.in { background: var(--soft); }
+  .msg .time { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .composer { display: flex; gap: 8px; margin-top: 12px; }
+  .composer input { flex: 1; }
+  .composer button { width: auto; margin: 0; padding: 12px 16px; }
+  .panel {
+    background: rgba(255,255,255,.55);
+    border: 1px solid var(--line);
+    padding: 20px 22px;
+  }
+  .panel h2 { font-family: Fraunces, serif; margin: 0 0 8px; font-size: 22px; }
+  .panel ol { margin: 0; padding-left: 18px; color: var(--muted); line-height: 1.55; }
+  .panel li { margin-bottom: 8px; }
+  .panel code { font-size: 12px; background: #fff; padding: 2px 6px; border: 1px solid var(--line); }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .flow button {
+    border: 1px solid var(--line); background: #fff; padding: 8px 12px; cursor: pointer; font: inherit; font-size: 13px;
+  }
+  .flow button.on { border-color: var(--ink); font-weight: 700; }
 </style>
 </head>
 <body>
   <header>
     <div>
       <h1>KomşuKapısı</h1>
-      <p>Figma frame düzeninde etkileşimli prototip — Shneiderman: tutarlı etiketler, 3 sekme, numara gizli, kapanışlı akış.</p>
+      <p>Shneiderman uyumlu etkileşimli prototip: tutarlı etiketler, 3 sekme, numara gizli, kapanışlı akış, geri al. Figma eklentisi ile aynı ekran dili.</p>
     </div>
-    <div class="badge">Hafta 2 · HCI prototip · 6 frame</div>
+    <div class="badge">Hafta 2 · HCI · 6 ekran</div>
   </header>
 
-  <div class="board">
-    <!-- 1 Splash -->
-    <section class="frame">
-      <h2>01 Açılış</h2>
-      <div class="phone">
-        <div class="status"><span>9:41</span><span>●●●</span></div>
-        <div class="splash">
-          <div class="mark">K</div>
-          <h1>KomşuKapısı</h1>
-          <p>Mahallede ihtiyaç ve teklif,<br/>WhatsApp’ta kaybolmadan.</p>
-        </div>
-      </div>
-    </section>
+  <div class="stage">
+    <div class="device">
+      <div class="label" id="screenLabel">01 Açılış</div>
+      <div class="phone" id="phone">
 
-    <!-- 2 Feed -->
-    <section class="frame">
-      <h2>02 Mahalle akışı</h2>
-      <div class="phone">
-        <div class="status"><span>9:41</span><span>●●●</span></div>
-        <div class="top">
-          <p class="brand">KomşuKapısı</p>
-          <div class="sub">Yeşiltepe Mahallesi</div>
-        </div>
-        <div class="content">
-          <div class="filters">
-            <button class="on" type="button">Tümü</button>
-            <button type="button">İhtiyaç</button>
-            <button type="button">Teklif</button>
+        <section class="screen on" data-id="splash" data-label="01 Açılış">
+          <div class="status"><span>9:41</span><span>●●●</span></div>
+          <div class="splash">
+            <div class="mark">K</div>
+            <h1>KomşuKapısı</h1>
+            <p>Mahallede ihtiyaç ve teklif,<br/>WhatsApp’ta kaybolmadan.</p>
+            <div class="trust"><strong>Tür renkleri sabit</strong><span>İhtiyaç turuncu · Teklif yeşil</span></div>
+            <div class="trust"><strong>Numara gizli</strong><span>İlan formunda telefon yok</span></div>
+            <div class="trust"><strong>3 sekme</strong><span>Mahalle · İlan ver · İlanlarım</span></div>
+            <button class="btn" type="button" data-go="feed">Mahalleye gir</button>
+            <p style="margin-top:10px;font-size:12px;color:var(--muted)">Yeşiltepe · varsayılan mahalle</p>
           </div>
-          <article class="card">
-            <span class="chip need">İHTİYAÇ</span>
-            <h3>Matkap lazım (bugün)</h3>
-            <div class="meta">Ayşe · 12 dk · Açık</div>
-          </article>
-          <article class="card">
-            <span class="chip offer">TEKLİF</span>
-            <h3>Merdiven kullanabilirsiniz</h3>
-            <div class="meta">Mehmet · 1 sa · Açık</div>
-          </article>
-          <article class="card">
-            <span class="chip need">İHTİYAÇ</span>
-            <h3>Kargo paketi teslim alınır mı?</h3>
-            <div class="meta">Elif · dün · Yanıtlandı</div>
-          </article>
-        </div>
-        <nav class="tabs">
-          <button class="active" type="button">Mahalle</button>
-          <button type="button">İlan ver</button>
-          <button type="button">İlanlarım</button>
-        </nav>
-      </div>
-    </section>
+        </section>
 
-    <!-- 3 Create -->
-    <section class="frame">
-      <h2>03 İlan yaz</h2>
-      <div class="phone">
-        <div class="status"><span>9:41</span><span>●●●</span></div>
-        <div class="top">
-          <p class="brand">İlan ver</p>
-          <div class="sub">Tür seçmeden metin yazılmaz</div>
-        </div>
-        <div class="content">
-          <div class="row">
-            <button class="btn need" type="button">İhtiyaç</button>
-            <button class="btn offer" type="button">Teklif</button>
+        <section class="screen" data-id="feed" data-label="02 Mahalle">
+          <div class="status"><span>9:41</span><span>●●●</span></div>
+          <div class="top">
+            <p class="brand">KomşuKapısı</p>
+            <span class="loc">Yeşiltepe · ~1 km</span>
           </div>
-          <label>Başlık</label>
-          <input value="Matkap lazım (bugün)" />
-          <label>Kategori</label>
-          <select><option>Alet / tamirat</option><option>Yiyecek</option><option>Yardım eli</option></select>
-          <label>Açıklama</label>
-          <textarea rows="3">2 saatliğine vidalı matkap. Akşam iade.</textarea>
-          <p class="note">Telefon numarası bu formda yok. Yanıt uygulama içinden gelir.</p>
-          <button class="btn" type="button">Yayınla</button>
-          <div class="toast">İlanın mahallene düştü. Komşular yakında görebilir.</div>
-        </div>
-      </div>
-    </section>
+          <div class="content">
+            <div class="filters">
+              <button class="on" type="button">Tümü</button>
+              <button type="button">İhtiyaç</button>
+              <button type="button">Teklif</button>
+            </div>
+            <button class="card need" type="button" data-go="detail">
+              <span class="chip need">İHTİYAÇ</span>
+              <h3>Matkap lazım (bugün)</h3>
+              <div class="meta">Ayşe · 12 dk · Açık</div>
+            </button>
+            <article class="card offer">
+              <span class="chip offer">TEKLİF</span>
+              <h3>Merdiven ödünç</h3>
+              <div class="meta">Mehmet · 1 sa · Açık</div>
+              <div class="meta">Site kapısında bırakılabilir</div>
+            </article>
+            <article class="card need">
+              <span class="chip need">İHTİYAÇ</span>
+              <h3>Kargo paketi alınır mı?</h3>
+              <div class="meta">Elif · dün · Yanıtlandı</div>
+            </article>
+            <div class="banner">
+              <strong>Bir ihtiyacın mı var?</strong><br/>
+              <span style="color:var(--muted);font-size:13px">30 sn’de ilan — numara gizli kalır.</span>
+            </div>
+          </div>
+          <nav class="tabs">
+            <button class="active" type="button">Mahalle</button>
+            <button type="button" data-go="create">İlan ver</button>
+            <button type="button" data-go="mine">İlanlarım</button>
+          </nav>
+        </section>
 
-    <!-- 4 Detail -->
-    <section class="frame">
-      <h2>04 İlan detay</h2>
-      <div class="phone">
-        <div class="status"><span>9:41</span><span>●●●</span></div>
-        <div class="top">
-          <p class="brand">İlan</p>
-          <div class="sub">Açık · 12 dk önce</div>
-        </div>
-        <div class="content">
-          <span class="chip need">İHTİYAÇ</span>
-          <h3 style="font-family:Fraunces,serif;font-size:24px;margin:10px 0 6px">Matkap lazım (bugün)</h3>
-          <p style="margin:0 0 12px;color:var(--muted)">Ayşe · Yeşiltepe · Alet / tamirat</p>
-          <p>2 saatliğine vidalı matkap. Akşam iade ederim. Foto isteğe bağlı eklenebilir.</p>
-          <p class="note">Tanımadığın komşuyla kalabalık / görünür bir yerde buluş.</p>
-          <button class="btn" type="button">Yanıtla</button>
-          <button class="btn ghost" type="button">⋯ Bildir / Engelle</button>
-        </div>
-      </div>
-    </section>
+        <section class="screen" data-id="create" data-label="03 İlan yaz">
+          <div class="status"><span>9:41</span><span>●●●</span></div>
+          <div class="top">
+            <p class="brand">İlan ver</p>
+            <div class="sub">Tür seçmeden metin yazılmaz</div>
+          </div>
+          <div class="content">
+            <div class="row">
+              <button class="btn need" type="button">İhtiyaç</button>
+              <button class="btn ghost" type="button" style="border-color:var(--offer);color:var(--offer)">Teklif</button>
+            </div>
+            <label>BAŞLIK</label>
+            <input value="Matkap lazım (bugün)" />
+            <label>KATEGORİ</label>
+            <select><option>Alet / tamirat</option><option>Yiyecek</option><option>Yardım eli</option></select>
+            <label>AÇIKLAMA</label>
+            <textarea rows="3">2 saatliğine vidalı matkap. Akşam iade ederim.</textarea>
+            <div class="note">Telefon numarası bu formda yok. Yanıtlar uygulama içi mesajla gelir.</div>
+            <button class="btn need" type="button" id="publishBtn">Yayınla</button>
+            <div class="toast" id="publishToast" hidden>
+              İlanın mahallene düştü.
+              <div class="undo">Komşular yakında görebilir. · 10 sn geri al</div>
+            </div>
+          </div>
+          <nav class="tabs">
+            <button type="button" data-go="feed">Mahalle</button>
+            <button class="active" type="button">İlan ver</button>
+            <button type="button" data-go="mine">İlanlarım</button>
+          </nav>
+        </section>
 
-    <!-- 5 Messages -->
-    <section class="frame">
-      <h2>05 Mesaj</h2>
-      <div class="phone">
-        <div class="status"><span>9:41</span><span>●●●</span></div>
-        <div class="top">
-          <p class="brand">Ayşe ile</p>
-          <div class="sub">Matkap lazım · numara gizli</div>
-        </div>
-        <div class="content">
-          <div class="card" style="background:#eef3ef">Benim var, 16:00–18:00 arası site kapısında bırakabilirim.</div>
-          <div class="card">Harika, 17:00 olur mu?</div>
-          <div class="card" style="background:#eef3ef">Olur. Tamamlanınca ilanı kapatalım.</div>
-          <label>Yanıt</label>
-          <textarea rows="2" placeholder="Kısa mesaj yaz..."></textarea>
-          <button class="btn" type="button">Gönder</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- 6 My listings -->
-    <section class="frame">
-      <h2>06 İlanlarım</h2>
-      <div class="phone">
-        <div class="status"><span>9:41</span><span>●●●</span></div>
-        <div class="top">
-          <p class="brand">İlanlarım</p>
-          <div class="sub">Düzenle · tamamla · gizlilik</div>
-        </div>
-        <div class="content">
-          <article class="card">
+        <section class="screen" data-id="detail" data-label="04 Detay">
+          <div class="status"><span>9:41</span><span>●●●</span></div>
+          <div class="top">
+            <p class="brand">← İlan</p>
+            <div class="sub">Açık · 12 dk önce</div>
+          </div>
+          <div class="content">
             <span class="chip need">İHTİYAÇ</span>
-            <h3>Matkap lazım (bugün)</h3>
-            <div class="meta">Yanıtlandı · 1 yanıt</div>
-            <button class="btn" type="button">Tamamlandı işaretle</button>
-          </article>
-          <article class="card">
-            <span class="chip offer">TEKLİF</span>
-            <h3>Merdiven</h3>
-            <div class="meta">Tamamlandı · 3 gün önce</div>
-          </article>
-          <p class="note">Varsayılan: hassas konum kapalı. Bildirim yalnız kendi ilanına yanıta.</p>
-        </div>
-        <nav class="tabs">
-          <button type="button">Mahalle</button>
-          <button type="button">İlan ver</button>
-          <button class="active" type="button">İlanlarım</button>
-        </nav>
+            <h3 style="font-family:Fraunces,serif;font-size:26px;margin:12px 0 6px">Matkap lazım (bugün)</h3>
+            <p style="margin:0 0 12px;color:var(--muted)">Ayşe · Yeşiltepe · Alet / tamirat</p>
+            <p>2 saatliğine vidalı matkap. Akşam iade ederim.</p>
+            <div class="safe">
+              <small>Güven ipucu</small>
+              <div>Tanımadığın komşuyla kalabalık yerde buluş.</div>
+            </div>
+            <button class="btn offer" type="button" data-go="message">Yanıtla</button>
+            <button class="btn ghost" type="button">⋯ Bildir / Engelle</button>
+            <p class="note">Numara kartta yok · yalnızca yanıt verenler yazar</p>
+          </div>
+        </section>
+
+        <section class="screen" data-id="message" data-label="05 Mesaj">
+          <div class="status"><span>9:41</span><span>●●●</span></div>
+          <div class="top">
+            <p class="brand">Ayşe ile</p>
+            <div class="sub">Matkap lazım · numara gizli</div>
+          </div>
+          <div class="content">
+            <div class="msg in">Benim var, 16:00–18:00 site kapısı olur mu?<div class="time">14:02</div></div>
+            <div class="msg">Harika, 17:00 olur.<div class="time">Gönderildi</div></div>
+            <p style="text-align:center;color:var(--muted);font-size:12px">Yanıt gönderildi · silmek için basılı tut</p>
+            <div class="composer">
+              <input placeholder="Kısa mesaj…" />
+              <button class="btn" type="button" data-go="mine">→</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="screen" data-id="mine" data-label="06 İlanlarım">
+          <div class="status"><span>9:41</span><span>●●●</span></div>
+          <div class="top">
+            <p class="brand">İlanlarım</p>
+            <div class="sub">Düzenle · tamamla · gizlilik</div>
+          </div>
+          <div class="content">
+            <article class="card need">
+              <span class="chip need">İHTİYAÇ</span>
+              <h3>Matkap lazım (bugün)</h3>
+              <div class="meta">Yanıtlandı · 1 yanıt · Açık</div>
+            </article>
+            <button class="btn offer" type="button" id="doneBtn">Tamamlandı işaretle</button>
+            <article class="card offer" style="margin-top:12px">
+              <span class="chip offer">TEKLİF</span>
+              <h3>Merdiven</h3>
+              <div class="meta">Tamamlandı · 2 gün önce</div>
+            </article>
+            <div class="note">
+              <strong>Gizlilik</strong><br/>
+              Hassas konum: kapalı (varsayılan)<br/>
+              Bildirim: yalnızca kendi ilanıma yanıt
+            </div>
+          </div>
+          <nav class="tabs">
+            <button type="button" data-go="feed">Mahalle</button>
+            <button type="button" data-go="create">İlan ver</button>
+            <button class="active" type="button">İlanlarım</button>
+          </nav>
+        </section>
+
       </div>
-    </section>
+    </div>
+
+    <aside class="panel">
+      <h2>HCI ↔ ekran eşlemesi</h2>
+      <ol>
+        <li><strong>Tutarlılık</strong> — İhtiyaç turuncu / Teklif yeşil; durum: Açık · Yanıtlandı · Tamamlandı</li>
+        <li><strong>Geri bildirim</strong> — “İlanın mahallene düştü” + 10 sn geri al</li>
+        <li><strong>Hata önleme</strong> — Tür seçmeden yazılmaz; formda telefon yok</li>
+        <li><strong>Kapanış</strong> — Yayın → Yanıt → Tamamlandı</li>
+        <li><strong>Kontrol</strong> — Konum kapalı; Bildir ikincil</li>
+        <li><strong>Bellek yükü</strong> — 3 sekme; kartta yalnız tür · başlık · zaman · durum</li>
+      </ol>
+      <div class="flow" id="flowNav">
+        <button type="button" data-go="splash" class="on">Açılış</button>
+        <button type="button" data-go="feed">Mahalle</button>
+        <button type="button" data-go="create">İlan yaz</button>
+        <button type="button" data-go="detail">Detay</button>
+        <button type="button" data-go="message">Mesaj</button>
+        <button type="button" data-go="mine">İlanlarım</button>
+      </div>
+      <p style="margin:18px 0 0;color:var(--muted);font-size:13px;line-height:1.5">
+        Figma: <code>Plugins → Development → Import plugin from manifest…</code>
+        → <code>design/figma-plugin/manifest.json</code><br/>
+        Token: <code>design/scripts/figma-verify.ps1</code> · PNG: <code>design/figma-screens/</code>
+      </p>
+    </aside>
   </div>
+
+<script>
+  const screens = [...document.querySelectorAll('.screen')];
+  const label = document.getElementById('screenLabel');
+  const flowBtns = [...document.querySelectorAll('#flowNav button')];
+
+  function go(id) {
+    screens.forEach((s) => s.classList.toggle('on', s.dataset.id === id));
+    const active = screens.find((s) => s.dataset.id === id);
+    if (active) label.textContent = active.dataset.label;
+    flowBtns.forEach((b) => b.classList.toggle('on', b.dataset.go === id));
+  }
+
+  document.body.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-go]');
+    if (t) go(t.dataset.go);
+  });
+
+  document.getElementById('publishBtn').addEventListener('click', () => {
+    const toast = document.getElementById('publishToast');
+    toast.hidden = false;
+    setTimeout(() => go('feed'), 900);
+  });
+
+  document.getElementById('doneBtn').addEventListener('click', () => {
+    document.getElementById('doneBtn').textContent = 'Tamamlandı ✓';
+    setTimeout(() => go('feed'), 700);
+  });
+</script>
 </body>
 </html>

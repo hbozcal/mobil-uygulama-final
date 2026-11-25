@@ -1,6 +1,6 @@
 {
-  "name": "KomşuKapısı — Hafta 2 Ekranlar",
-  "id": "komsu-kapisi-hafta2-screens",
+  "name": "KomşuKapısı — HCI Premium Ekranlar",
+  "id": "komsu-kapisi-hci-premium",
   "api": "1.0.0",
   "main": "code.js",
   "editorType": ["figma"],

@@ -1,49 +1,34 @@
-# Figma’da KomşuKapısı tasarımı
+# KomşuKapısı — Figma
 
-## Açık dosya (Opera / Figma web)
+Dosya: https://www.figma.com/design/5S1tVJ48VMAsR8FPHgC5ZG/Untitled
 
-https://www.figma.com/design/5S1tVJ48VMAsR8FPHgC5ZG/Untitled
+## Canvas’a ekran bas
 
-Üstteki adı `KomşuKapısı` yap.
+1. Yukarıdaki dosyayı aç (`bozcalharun@gmail.com`).
+2. **Plugins → Development → Import plugin from manifest…**
+3. `design/figma-plugin/manifest.json` seç → **Run**
+4. 6 telefon ekranı + Prototype bağları gelir (boş Frame 1 temizlenir).
+5. **Prototype → Play** ile akışı dene.
 
-## Hızlı tamamlama (web Figma)
+## Token (opsiyonel, REST okuma)
 
-Web Figma’da **Import plugin from manifest** masaüstü uygulamaya göre kısıtlı. Bu yüzden 6 hazır telefon ekranı PNG üretildi:
+`.env` (gitignore’lı; asla commit etme):
 
-`design/figma-screens/`
+```
+FIGMA_ACCESS_TOKEN=figd_...
+FIGMA_FILE_KEY=5S1tVJ48VMAsR8FPHgC5ZG
+```
 
-| Dosya | Ekran |
-| --- | --- |
-| `01-acilis.png` | Açılış |
-| `02-mahalle.png` | Mahalle akışı |
-| `03-ilan-yaz.png` | İlan yaz |
-| `04-detay.png` | İlan detay |
-| `05-mesaj.png` | Mesaj |
-| `06-ilanlarim.png` | İlanlarım |
+```powershell
+powershell -ExecutionPolicy Bypass -File design\scripts\figma-verify.ps1
+```
 
-### Adımlar
+REST canvas’a yazmaz; yerleştirme eklenti ile yapılır.
 
-1. Figma dosyasını aç (yukarıdaki link).
-2. `figma-screens` klasöründeki PNG’leri canvas’a sürükle.
-3. Her görseli iPhone 13/14 (390×844) frame’e yerleştir veya **Frame selection**.
-4. Soldan sağa diz.
-5. **Prototype** bağları:
-   - Açılış Devam → Mahalle
-   - Mahalle kart → Detay
-   - İlan ver sekmesi → İlan yaz
-   - Yayınla → Mahalle
-   - Yanıtla → Mesaj
-   - Mesaj → İlanlarım
-   - Tamamlandı → Mahalle
-6. **▶ Present** ile oyna.
-7. **Share → Copy link** → `docs/hafta-2-rapor.md` güncelle.
+## PNG / HTML yedek
 
-## Masaüstü + eklenti
+- PNG: `design/figma-screens/`
+- HTML prototip: `design/prototype.html`
+- Yeniden üret: `python design\scripts\make_hci_ui.py`
 
-1. **Open in desktop app**
-2. Plugins → Development → Import plugin from manifest…
-3. `design/figma-plugin/manifest.json` → Run
-
-## Yardımcı
-
-`design/figma-baslat.bat` — Opera’da yeni dosya + eklenti klasörü.
+HCI kurallar: `docs/hci-shneiderman.md`
