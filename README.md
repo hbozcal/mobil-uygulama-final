@@ -24,12 +24,12 @@ https://github.com/hbozcal/mobil-uygulama-final
 | `docs/hci-shneiderman.md` | Shneiderman 8 kural sentezi |
 | `docs/mimari-diyagram.md` | Mimari notları |
 | `design/prototype.html` | Etkileşimli 6 ekran |
-| `design/figma-screens/` | HCI ekran PNG’leri |
-| `design/figma-plugin/` | Figma’ya ekran + Prototype basan eklenti |
-| `design/FIGMA.md` | Figma adımları |
+| `design/figma-screens/` | HCI ekran PNG yedekleri |
+| `design/FIGMA.md` | Figma link + paylaşım |
 | `app/` | Expo açılış ekranı |
 
-Figma: https://www.figma.com/design/5S1tVJ48VMAsR8FPHgC5ZG/Untitled
+**Figma (Hafta 2 wireframe kanıtı):** https://www.figma.com/design/5S1tVJ48VMAsR8FPHgC5ZG/Untitled  
+Share → Anyone with the link can view · Sayfa: `KomsuKapisi — HCI Premium` · Play ile Prototype
 
 ## Mimari (Hafta 2)
 

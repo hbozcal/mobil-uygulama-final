@@ -12,8 +12,7 @@ Kodlamadan önce ekran akışı, rakip farkı, mimari seçimi ve veri modelini s
 
 ## 2. Tamamlananlar
 
-- 6 ekran HCI tasarımı + akış (`design/ekran-akisi.png`, `design/prototype.html`, `design/figma-screens/`)
-- Figma dosyası + eklenti (`design/figma-plugin/`)
+- 6 ekran HCI tasarımı + akış (Figma editable frame’ler + Prototype)
 - 2+ rakip incelemesi ve fark cümlesi
 - Mimari diyagram + 3 seçenek karşılaştırması
 - Veri modeli
@@ -22,7 +21,7 @@ Kodlamadan önce ekran akışı, rakip farkı, mimari seçimi ve veri modelini s
 
 ## Zorunlu kanıtlar
 
-- [x] Ekran akışı / wireframe (≥5)
+- [x] Ekran akışı / wireframe (≥5) — Figma linki aşağıda
 - [x] 2 rakip + fark cümlesi
 - [x] Mimari diyagram
 - [x] 3 mimari karşılaştırma + gerekçe
@@ -31,6 +30,14 @@ Kodlamadan önce ekran akışı, rakip farkı, mimari seçimi ve veri modelini s
 - [x] AI günlüğü ≥ 3 yeni satır (Hafta 2)
 
 ## Ekran akışı (6 ekran)
+
+**Ana kanıt (hocaya verilecek Figma linki):**  
+https://www.figma.com/design/5S1tVJ48VMAsR8FPHgC5ZG/Untitled
+
+- Dosya sayfası: `KomsuKapisi — HCI Premium`
+- Frame’ler: `01 Acilis` · `02 Mahalle` · `03 Ilan yaz` · `04 Detay` · `05 Mesaj` · `06 Ilanlarim`
+- Prototype: Figma → **Play** (Açılış → Mahalle → Detay / İlan yaz → Mesaj → İlanlarım)
+- Paylaşım: Figma **Share** → “Anyone with the link can view” (eğitmen görsün)
 
 ```
 Açılış → Mahalle akışı ⇄ İlan yaz
@@ -47,15 +54,13 @@ Açılış → Mahalle akışı ⇄ İlan yaz
 | Mesaj | Kısa düzenleme; spam yok |
 | İlanlarım | Tamamla, düzenle, gizlilik |
 
-**Tasarım kanıtları**
+**Yedek kanıtlar (depo içi)**
 
-- Figma: https://www.figma.com/design/5S1tVJ48VMAsR8FPHgC5ZG/Untitled
-- Eklenti: `design/figma-plugin/manifest.json` (Plugins → Development → Import)
-- PNG set: `design/figma-screens/`
-- Etkileşimli HTML: `design/prototype.html`
-- Akış özeti: `design/ekran-akisi.png`
-- Rehber: `design/FIGMA.md`
+- Akış özeti PNG: `design/ekran-akisi.png`
+- Tek ekran PNG: `design/figma-screens/`
+- HTML prototip: `design/prototype.html`
 - HCI kurallar: `docs/hci-shneiderman.md`
+- Figma notları: `design/FIGMA.md`
 
 ## Rakip incelemesi
 

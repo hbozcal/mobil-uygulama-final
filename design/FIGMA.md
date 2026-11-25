@@ -1,34 +1,24 @@
 # KomşuKapısı — Figma
 
-Dosya: https://www.figma.com/design/5S1tVJ48VMAsR8FPHgC5ZG/Untitled
+## Hocaya verilecek link
 
-## Canvas’a ekran bas
+https://www.figma.com/design/5S1tVJ48VMAsR8FPHgC5ZG/Untitled
 
-1. Yukarıdaki dosyayı aç (`bozcalharun@gmail.com`).
-2. **Plugins → Development → Import plugin from manifest…**
-3. `design/figma-plugin/manifest.json` seç → **Run**
-4. 6 telefon ekranı + Prototype bağları gelir (boş Frame 1 temizlenir).
-5. **Prototype → Play** ile akışı dene.
+1. Figma’da **Share** → *Anyone with the link can **view***
+2. Rapor / sunumda bu URL’yi kullan
+3. Açılınca sayfa: **KomsuKapisi — HCI Premium**
+4. Prototype için sağ üst **Play**
 
-## Token (opsiyonel, REST okuma)
+Canvas’ta 6 editable telefon frame + Prototype bağları hazırdır.
 
-`.env` (gitignore’lı; asla commit etme):
+## Depo yedekleri
 
-```
-FIGMA_ACCESS_TOKEN=figd_...
-FIGMA_FILE_KEY=5S1tVJ48VMAsR8FPHgC5ZG
-```
+- `design/figma-screens/` — PNG
+- `design/prototype.html` — tarayıcı prototipi
+- `design/ekran-akisi.png` — 6’lı board
 
-```powershell
-powershell -ExecutionPolicy Bypass -File design\scripts\figma-verify.ps1
-```
+## Token (opsiyonel)
 
-REST canvas’a yazmaz; yerleştirme eklenti ile yapılır.
-
-## PNG / HTML yedek
-
-- PNG: `design/figma-screens/`
-- HTML prototip: `design/prototype.html`
-- Yeniden üret: `python design\scripts\make_hci_ui.py`
-
-HCI kurallar: `docs/hci-shneiderman.md`
+`.env` → `FIGMA_ACCESS_TOKEN` / `FIGMA_FILE_KEY=5S1tVJ48VMAsR8FPHgC5ZG`  
+Doğrulama: `design/scripts/figma-verify.ps1`  
+(REST token canvas yazmaz; tasarım MCP / eklenti ile yazıldı.)
