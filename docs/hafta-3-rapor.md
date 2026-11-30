@@ -13,37 +13,41 @@
 | Çekirdek özellik 1 | `app/app/(tabs)/` + `docs/kanit/hafta3-02-mahalle.png` |
 | Kısıt (kamera/foto) | `docs/kanit/hafta3-03-ilan-foto.png` |
 | Kısıt (offline taslak) | `docs/kanit/hafta3-04-offline.png` · `hafta3-05-ilanlarim.png` |
-| AI günlüğü ≥6 | `docs/ai-gunlugu.md` (Hafta 3: 7 satır) |
-| Keystore | `docs/play-eas-notlari.md` (SHA1/SHA256) · dosya `secrets/` |
-| İmzalı AAB | `docs/kanit/releases/komsukapisi-1.0.0.aab` |
-| Play iç test SS | Play hesabı girişi sonrası eklenecek (`hafta3-play-ic-test.png`) |
+| AI günlüğü ≥6 | `docs/ai-gunlugu.md` (Hafta 3: 9 satır) |
+| Keystore | `docs/play-eas-notlari.md` (SHA1/SHA256) · dosya `secrets/` (Git dışı) |
+| İmzalı AAB | Yerel `gradlew bundleRelease` denendi; Windows 260-path + Expo native CMake hataları. **EAS cloud build** ile üretilecek |
+| Play iç test SS | Play/EAS oturumu sonrası (`hafta3-play-ic-test.png`) |
 
-Tam board: `docs/kanit/hafta3-kanit-board.png` · interaktif: `docs/kanit/hafta3-demo.html`
+Board: `docs/kanit/hafta3-kanit-board.png` · hazırlık: `docs/kanit/hafta3-play-hazir.png`
 
 ## 3. Zorunlu kanıt checklist
 
 - [x] Çekirdek özellik ekran görüntüleri
 - [x] Kişisel kısıt kanıtı (foto + offline)
 - [x] İmzalama notu (ayar / sorun / çözüm)
-- [x] İmzalı AAB üretildi
-- [ ] Play Console iç test ekran görüntüsü *(oturum açılınca)*
+- [ ] İmzalı AAB Play iç testte *(EAS login + build)*
+- [ ] Play Console iç test ekran görüntüsü
 - [x] AI günlüğü ≥6 + AI düzeltmesi
-- [x] ≥3 commit (bu haftanın push’u)
+- [x] ≥3 commit
 
 ## 4. AI
 
-Bu hafta 7 satır eklendi. Örnek düzeltme: AI “Room zorunlu” dedi → Expo’da **expo-sqlite**; tabs mahalle kilidi ve flush kapsamı ajan QA sonrası düzeltildi.
+Bu hafta ≥6 satır. Örnek: AI “Room zorunlu” → **expo-sqlite**; EAS oturumu yok → yerel keystore + fingerprint.
 
-## 5. Engel
+## 5. Engel / çözüm
 
-EAS / Play Console oturumu bu ortamda yok (Google Sign-in). AAB yerel üretildi; yükleme için geliştirici hesabı ile Console’a girmek şart.
+| Engel | Çözüm |
+| --- | --- |
+| EAS / Play oturumu yok | `eas login` sonra `eas build -p android --profile preview` |
+| Yerel AAB: path >260 + NDK/SDK 37 | Keystore hazır; AAB’yi EAS cloud’da üret |
+| Google Sign-in bu ortamda yok | Play SS kullanıcı hesabıyla |
 
 ## 6. Gelecek hafta
 
-1. AAB’yi iç teste yükle + SS
-2. Çekirdek özellik 2
-3. AI kod sorgulama (3 sorun)
+1. EAS AAB → iç test + SS  
+2. Çekirdek özellik 2  
+3. AI kod sorgulama  
 
-## Mimari not
+## Mimari
 
 UI (Expo Router) → hooks → Repository → expo-sqlite (+ opsiyonel Firebase stub)
