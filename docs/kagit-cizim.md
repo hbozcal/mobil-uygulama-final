@@ -1,11 +1,8 @@
-# AI’siz kağıt tasarım — KomşuKapısı
+# Kağıt tasarım — KomşuKapısı (Hafta 1)
 
-Kılavuz: 30 dakika AI ve telefon kapalıyken çizin; fotoğrafı `docs/kagit-tasarim.jpg` olarak ekleyin.
+- Pano: `docs/kagit-tasarim.jpg`
+- Ekranlar: `docs/kagit-screens/` (Mahalle · İlan yaz · İlanlarım)
+- Rapor: `docs/Hafta-1-Rapor.pdf` — Şekil 1
 
-Kağıtta olsun:
-
-1. Problem — WhatsApp mahalle grubunda ihtiyaç/teklif kayboluyor.
-2. Kullanıcı — komşu (ihtiyaç), komşu (teklif), site yöneticisi/temsilci.
-3. Çözüm — ihtiyaç ve teklif ilanı; mahalle akışı; yanıt; tamamla.
-4. Üç ana ekran — Mahalle, İlan yaz, İlanlarım.
-5. Akış — Aç → mahalle seç → akış → ilan detay → yanıtla → tamamlandı.
+İçerik: problem, çözüm, 3 persona, 3 ana ekran, temel akış  
+(Aç → mahalle seç → akış → detay → yanıtla → tamamlandı).

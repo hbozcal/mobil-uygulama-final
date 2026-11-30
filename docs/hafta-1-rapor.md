@@ -6,68 +6,62 @@
 | Proje | KomşuKapısı | Tarih | 24.11.2026 |
 | Depo | https://github.com/hbozcal/mobil-uygulama-final | | |
 
-## 1. Bu hafta hedefim neydi?
+PDF: `docs/Hafta-1-Rapor.pdf`
 
-WhatsApp mahalle gruplarındaki dağınık yardımlaşmayı gerçek bir problem olarak tanımlamak; fikri “sosyal ağ” değil “ihtiyaç–teklif köprüsü” olarak sabitlemek.
+## 1. Hedef
 
-## 2. Ne tamamladım?
+“Hangi uygulamayı yapayım?” değil, “hangi gerçek problemi çözüyorum?” — WhatsApp mahalle gruplarındaki dağınık yardımlaşmayı ihtiyaç–teklif köprüsüne çevirmek.
 
-- Problem, 3 persona, AI varsayım düzeltmeleri
-- 20 fikirden seçim + değişiklik tablosu
-- README, AI günlüğü, kağıt şablonu
-- HCI ajan sentezi başladı (`docs/hci-shneiderman.md`)
-
-## 3. Zorunlu kanıtlar
-
-- [ ] Kağıt tasarım fotoğrafı (`docs/kagit-tasarim.jpg`) — elle çizilmeli
-- [x] Problem cümlesi ve hedef kullanıcı
-- [x] 3 persona + AI gerçek dışı varsayımlar
-- [x] AI önerisi / değişiklik / neden tablosu
-- [ ] Kişisel kısıt (eğitmen ataması) — kamera+offline varsayım paragrafı aşağıda
-- [x] Git deposu: https://github.com/hbozcal/mobil-uygulama-final
-- [x] AI günlüğü ≥ 3 satır
-
-## Problem cümlesi ve hedef kullanıcı
+## 2. Problem ve hedef kullanıcı
 
 Mahalle WhatsApp gruplarında ihtiyaç ve teklif mesajları sohbet akışında kayboluyor. Kim ne istedi, kim ne verdi, iş bitti mi takip edilemiyor; aynı soru günlerce tekrar yazılıyor. KomşuKapısı ihtiyacı ve teklifi ayrı ilan olarak mahalle akışında tutar, yanıtı ve tamamlanmayı görünür kılar.
 
-Hedef kullanıcı: aynı mahalle / site / sokaktaki komşular (eşya ödünç, küçük ihtiyaç, yardım duyurusu).
+**Hedef kullanıcı:** aynı mahalle / site / sokaktaki komşular (eşya ödünç, küçük ihtiyaç, yardım duyurusu).
 
-## 3 persona
+## 3. Üç persona
 
-### 1. Ayşe — 34, iki çocuklu, site sakini
-Vidalı matkap gibi araçlara ara sıra ihtiyaç duyar. WhatsApp’ta mesajı gece atılır, sabah kaybolur. Uygulamayı “İhtiyaç” ilanı açıp yanıt gelince görmek için kullanır.
+| Persona | Rol | Uygulamayı nasıl kullanır |
+| --- | --- | --- |
+| Ayşe, 34 | İhtiyaç sahibi | İhtiyaç ilanı açar; yanıtı akışta görür |
+| Mehmet, 58 | Teklif eden | Teklif ilanı + uygulama içi mesaj; numara gizli |
+| Elif, 29 | Site asistanı | Kategorili akış; uygunsuz ilanı Bildir |
 
-### 2. Mehmet — 58, emekli, aletleri olan komşu
-Garajında kullanılmayan aletler var; paylaşmaya açık ama telefonunu herkese yazdırmak istemiyor. Uygulamayı “Teklif” ilanı ve uygulama içi mesajla kullanır.
-
-### 3. Elif — 29, site yönetim asistanı
-Duyuruları WhatsApp’ta yönetmek zor; spam ve konu dışı mesaj çoğalıyor. Uygulamayı mahalle akışını kategorili görmek ve uygunsuz ilanı bildirmek için kullanır.
-
-### AI gerçek dışı varsayımlar
+## 4. AI gerçek dışı varsayımlar
 
 | AI varsayımı | Neden gerçek dışı | Düzeltme |
 | --- | --- | --- |
-| Herkes konumunu sürekli açık tutar. | Birçok kullanıcı mahalle adını seçer, GPS istemez. | Mahalle seçimi zorunlu; hassas konum isteğe bağlı ve kapalı varsayılan. |
-| Telefon numarası ilanda görünmeli. | Güvenlik ve rahatsızlık riski. | Numara gizli; önce uygulama içi yanıt. Numara yalnızca kullanıcı açarsa. |
-| Tüm mahalle tek büyük sohbet gibi akar. | Bu WhatsApp’ın kendisi; problem budur. | İlan kartı + durum (açık / yanıtlandı / tamamlandı). Serbest sohbet duvarı yok. |
+| Herkes GPS’i sürekli açık tutar | Çoğu kullanıcı mahalle adını seçer | Mahalle seçimi zorunlu; hassas konum kapalı varsayılan |
+| Telefon numarası ilanda görünmeli | Güvenlik ve rahatsızlık riski | Numara gizli; önce uygulama içi yanıt |
+| Mahalle tek büyük sohbet gibi akar | Bu WhatsApp’ın kendisi | İlan kartı + durum (Açık / Yanıtlandı / Tamamlandı) |
 
-## Fikir tablosu
+## 5. Fikir tablosu
 
 | AI önerisi | Benim değişikliğim | Neden |
 | --- | --- | --- |
-| Mahalle sosyal ağı (gönderi, beğeni, hikâye) | Yalnızca İhtiyaç / Teklif ilanı | Beğeni problemi çözmez; kaybolan ihtiyaç çözer. |
-| Herkese açık şehir haritası | Mahalle / site ile sınırlı akış | Şehir geneli güven ve spam riski. |
-| Anında sesli arama zorunlu | Uygulama içi kısa mesaj; arama yok (MVP) | Yaşlı kullanıcı ve gürültü; kontrol kullanıcıda. |
-| Puan / liderlik tablosu | İsteğe bağlı “yardımlaştık” işareti, skor yok | Yardımı oyuna çevirmek güveni zedeler. |
-| İlanlar süresiz açık kalsın | 14 günde otomatik arşiv + tamamla | Eski “matkap lazım” kirliliği önlenir. |
+| Sosyal ağ + beğeni + hikâye | Yalnız İhtiyaç / Teklif ilanı | Beğeni kaybolan ihtiyacı çözmez |
+| Herkese açık şehir haritası | Mahalle / site sınırlı akış | Spam ve güven riski |
+| Zorunlu sesli arama | Kısa uygulama içi mesaj | Kontrol kullanıcıda kalsın |
+| Puan / liderlik tablosu | Skor yok | Yardımı oyuna çevirmemek |
+| Süresiz açık ilanlar | 14 günde arşiv + tamamla | Eski ilan kirliliğini önlemek |
 
-## Kişisel kısıt
+## 6. Kişisel kısıt
 
-Eğitmen henüz atamadı. Plan: kısıt kamera veya offline gelirse — ilana fotoğraf ekleme (kamera) ve ağ yokken taslağı Room’da tutma. Atanınca bu paragraf güncellenir.
+Eğitmen henüz atamadı. Plan: kamera veya offline gelirse — ilan fotoğrafı + Room taslak. Hafta 2 mimarisi (Firebase + Room) hazır.
 
-## 4–9. Rapor maddeleri
+## 7. Kağıt tasarım
 
-AI günlüğü satırları: `docs/ai-gunlugu.md` (Hafta 1).  
-Engel: kağıt fotoğrafı ve eğitmen kısıtı sizin kanıtınız.  
-Gelecek hafta: 6+ ekran, rakip, mimari, açılış ekranı (Hafta 2’de tamamlandı).
+`docs/kagit-tasarim.jpg` — problem, kullanıcı, çözüm, 3 ana ekran, temel akış.
+
+## 8. Kanıtlar
+
+- [x] Kağıt tasarım görseli
+- [x] Problem cümlesi + hedef kullanıcı
+- [x] 3 persona + AI varsayım düzeltmeleri
+- [x] Fikir tablosu
+- [x] Kişisel kısıt planı (atama bekleniyor)
+- [x] Git deposu + README
+- [x] AI günlüğü ≥ 3 satır (`docs/ai-gunlugu.md`)
+
+## 9. Gelecek hafta
+
+6+ ekran, rakip, mimari, açılış ekranı — Hafta 2’de tamamlandı.

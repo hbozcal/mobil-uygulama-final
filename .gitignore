@@ -5,6 +5,15 @@ local.properties
 *.jks
 *.keystore
 keystore.properties
+secrets/
+!secrets/README.md
+app/android/
+app/ios/
+**/keystore.properties
+*.aab
+!docs/kanit/releases/
+!docs/kanit/releases/**
+docs/kanit/releases/*.apk
 .DS_Store
 Thumbs.db
 node_modules/
@@ -15,6 +24,5 @@ dist/
 .env
 .env.*
 !.env.example
-design/figma-plugin/screens.json
 **/__pycache__/
 *.pyc

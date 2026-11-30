@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>KomşuKapısı — Hafta 3 kanıt demosu</title>
+<style>
+  :root {
+    --soft:#F3F6F2; --ink:#1C2B24; --muted:#5C6D64; --line:#C9D4CC;
+    --need:#C45C26; --needBg:#F8E8DE; --offer:#2F6F5E; --offerBg:#DCEBE4; --white:#fff;
+  }
+  *{box-sizing:border-box} body{margin:0;font-family:Segoe UI,system-ui,sans-serif;background:#dfe6e1;color:var(--ink)}
+  h1{font-size:22px;margin:16px 20px 4px} .sub{margin:0 20px 16px;color:var(--muted);font-size:14px}
+  .row{display:flex;flex-wrap:wrap;gap:20px;padding:0 20px 40px}
+  .phone{width:320px;background:#2a3530;border-radius:28px;padding:12px;box-shadow:0 12px 30px rgba(0,0,0,.18)}
+  .cap{color:#d7e0da;font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px 8px;font-weight:700}
+  .screen{background:var(--soft);border-radius:18px;min-height:560px;overflow:hidden;display:flex;flex-direction:column}
+  .hdr{padding:14px 14px 10px;font-weight:700;background:var(--soft);border-bottom:1px solid var(--line)}
+  .body{padding:12px;flex:1}
+  .tabs{display:flex;border-top:1px solid var(--line);background:#fff}
+  .tabs span{flex:1;text-align:center;padding:10px 4px;font-size:11px;color:var(--muted);font-weight:600}
+  .tabs .on{color:var(--ink);font-weight:700}
+  .chip{display:inline-block;background:var(--offerBg);color:var(--offer);padding:6px 10px;border-radius:8px;font-size:12px;font-weight:600;margin-bottom:10px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;margin-bottom:6px}
+  .need{background:var(--needBg);color:var(--need)} .offer{background:var(--offerBg);color:var(--offer)}
+  .title{font-weight:700;margin:0 0 4px} .meta{font-size:12px;color:var(--muted)}
+  .btn{display:block;width:100%;border:0;border-radius:12px;padding:12px;font-weight:700;color:#fff;background:var(--need);margin-top:12px}
+  .btn2{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font-weight:600;flex:1}
+  .banner{background:var(--needBg);color:var(--need);padding:8px 10px;border-radius:8px;font-size:12px;font-weight:600;margin-bottom:10px}
+  .input{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0 10px;color:var(--muted)}
+  .preview{height:120px;border-radius:12px;background:linear-gradient(135deg,#c9d4cc,#e8eee6);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;font-weight:600;margin-top:8px}
+  .center{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:520px;text-align:center;padding:20px}
+  .mark{width:64px;height:64px;border:3px solid var(--ink);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;margin-bottom:12px}
+  .primary{background:var(--ink);color:#fff;border:0;border-radius:10px;padding:12px 22px;font-weight:700;margin-top:18px}
+  .rowbtns{display:flex;gap:8px}
+  .pending{background:var(--needBg);border-radius:10px;padding:10px;margin-bottom:10px}
+  .pending strong{color:var(--need)} .pending p{margin:4px 0 0;font-size:12px;color:var(--need)}
+  .close{background:var(--ink);color:#fff;text-align:center;padding:10px;border-radius:10px;font-weight:700;font-size:13px;margin-top:-2px;margin-bottom:10px}
+</style>
+</head>
+<body>
+  <h1>KomşuKapısı — Hafta 3 kanıt demosu</h1>
+  <p class="sub">Çekirdek özellik 1 + kişisel kısıt (kamera / offline taslak). Expo uygulamasıyla aynı akış.</p>
+  <div class="row">
+
+    <div class="phone" id="s1">
+      <div class="cap">1 · Açılış / demo oturum</div>
+      <div class="screen">
+        <div class="center">
+          <div class="mark">K</div>
+          <div style="font-size:26px;font-weight:700">KomşuKapısı</div>
+          <p style="color:var(--muted);line-height:1.4;margin:8px 0 0">Mahallede ihtiyaç ve teklif,<br/>WhatsApp’ta kaybolmadan.</p>
+          <button class="primary">Mahalleye gir</button>
+          <p style="margin-top:14px;font-size:12px;color:var(--muted)">Demo oturum · yerel sqlite + taslak entegre</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="phone" id="s2">
+      <div class="cap">2 · Mahalle akışı (çekirdek)</div>
+      <div class="screen">
+        <div class="hdr">KomşuKapısı</div>
+        <div class="body">
+          <div class="chip">Caddebostan · ~1 km</div>
+          <div class="card">
+            <span class="tag need">İhtiyaç</span>
+            <p class="title">Matkap lazım (bugün)</p>
+            <p class="meta">Ayşe · 12 dk önce</p>
+          </div>
+          <div class="card">
+            <span class="tag offer">Teklif</span>
+            <p class="title">Merdiven ödünç</p>
+            <p class="meta">Mehmet · 1 sa önce</p>
+          </div>
+          <div class="card">
+            <span class="tag need">İhtiyaç</span>
+            <p class="title">Kargo paketi alınır mı?</p>
+            <p class="meta">Elif · dün</p>
+          </div>
+        </div>
+        <div class="tabs"><span class="on">Mahalle</span><span>İlan ver</span><span>İlanlarım</span></div>
+      </div>
+    </div>
+
+    <div class="phone" id="s3">
+      <div class="cap">3 · İlan ver + foto (kısıt)</div>
+      <div class="screen">
+        <div class="hdr">İlan ver</div>
+        <div class="body">
+          <div class="rowbtns" style="margin-bottom:8px">
+            <button class="btn2" style="background:var(--need);color:#fff;border-color:var(--need)">İhtiyaç</button>
+            <button class="btn2">Teklif</button>
+          </div>
+          <div style="font-weight:700;font-size:13px">Başlık *</div>
+          <div class="input">Matkap lazım bugün</div>
+          <div style="font-weight:700;font-size:13px">Açıklama</div>
+          <div class="input" style="min-height:56px">2 saatliğine vidalı matkap</div>
+          <div style="font-weight:700;font-size:13px">Fotoğraf (kamera / galeri)</div>
+          <div class="rowbtns"><button class="btn2">Kamera</button><button class="btn2">Galeri</button></div>
+          <div class="preview">📷 listing-photos/…jpg (kalıcı kopya)</div>
+          <button class="btn">Yayınla</button>
+          <p style="font-size:12px;color:var(--muted);margin-top:10px">Telefon alanı yok (HCI). Taslaklar expo-sqlite’da.</p>
+        </div>
+        <div class="tabs"><span>Mahalle</span><span class="on">İlan ver</span><span>İlanlarım</span></div>
+      </div>
+    </div>
+
+    <div class="phone" id="s4">
+      <div class="cap">4 · Offline taslak (kısıt)</div>
+      <div class="screen">
+        <div class="hdr">İlan ver</div>
+        <div class="body">
+          <div class="banner">Çevrimdışı — taslak sqlite’a yazılır (kısıt prototipi).</div>
+          <div class="input">Merdiven lazım akşam</div>
+          <div class="input" style="min-height:48px">Site kapısında bırakılabilir</div>
+          <button class="btn">Yayınla</button>
+          <p style="margin-top:12px;color:var(--offer);font-weight:600;font-size:13px;text-align:center">
+            Çevrimdışı: taslak kaydedildi. Bağlantı gelince otomatik yayınlanır.
+          </p>
+        </div>
+        <div class="tabs"><span>Mahalle</span><span class="on">İlan ver</span><span>İlanlarım</span></div>
+      </div>
+    </div>
+
+    <div class="phone" id="s5">
+      <div class="cap">5 · İlanlarım + bekleyen taslak</div>
+      <div class="screen">
+        <div class="hdr">İlanlarım</div>
+        <div class="body">
+          <div class="pending">
+            <strong>Bekleyen taslak (1)</strong>
+            <p>Çevrimdışı kaydedildi. Bağlantı gelince Mahalle veya İlanlarım yenilenince otomatik yayınlanır.</p>
+          </div>
+          <div class="card">
+            <span class="tag need">İhtiyaç</span>
+            <p class="title">Matkap lazım (bugün)</p>
+            <p class="meta">Açık · az önce yayınlandı</p>
+          </div>
+          <div class="close">Tamamlandı olarak işaretle</div>
+        </div>
+        <div class="tabs"><span>Mahalle</span><span>İlan ver</span><span class="on">İlanlarım</span></div>
+      </div>
+    </div>
+
+  </div>
+</body>
+</html>

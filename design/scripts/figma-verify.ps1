@@ -37,4 +37,4 @@ if ($fileKey) {
   Write-Host "FIGMA_FILE_KEY bos — dosya okuma atlandi."
 }
 
-Write-Host "Not: REST API canvas'a yazamaz. Yerlesim icin design/figma-plugin (Import plugin from manifest)."
+Write-Host "Not: REST API canvas yazamaz. Editable ekranlar Figma dosyasinda (design/FIGMA.md)."

@@ -11,3 +11,12 @@ Eski satırlar silinmez.
 | 2 | Wireframe | 8+ ekranlı karmaşık navigasyon | Keşfet, hikâye, puan, harita, sohbet odası | 6 ekran, 3 sekme; puan/hikâye yok | Shneiderman kural 8 |
 | 2 | Rakip | Nextdoor ve ikinci el uygulamaları | “Nextdoor klonu yap” | Farkı ihtiyaç–teklif durumlu ilan olarak yazdım | Kılavuz tek cümlelik fark istiyor |
 | 2 | Mikro metin | Boş durum ve hata metinleri | Teknik İngilizce hatalar | Türkçe, suçlamayan, taslak vaat eden metinler | Geri bildirim kuralı |
+| 3 | Çekirdek kapsam | Hafta 3: özellik 1 + kısıt + Play yolu | Mesaj/detay/harita erken önerdi | 3 sekme: Mahalle / İlan ver / İlanlarım; mesaj Hafta 4 | HCI bellek yükü |
+| 3 | Room vs Expo | Room + Firebase zorunlu kur | Native Room şablonu | **expo-sqlite** drafts+cache; AsyncStorage yalnız bayrak | Expo SDK 58 gerçekliği |
+| 3 | Auth | Email kayıt + profil | Firebase email akışı | Demo lokal uid; Firebase config null → lokal | Sürtünmesiz MVP |
+| 3 | Offline kısıt | Upload kuyruğu + WorkManager | Ağır sync mimarisi | `pendingPublish` + `flushPendingDrafts` (açılış/sekme) | Kısıt prototipi yeterli |
+| 3 | Kamera | Zorunlu foto + Storage | Her ilanda upload | Opsiyonel kamera/galeri; URI `documentDirectory` kopyası | İzin + offline güvenliği |
+| 3 | Play/EAS | Yerel keystore + signed APK | Manuel imza adımları | `eas.json` preview AAB + managed keystore notları | İç test hızı |
+| 3 | Entegrasyon QA | Tüm checklist doğrula | 13 madde PASS; tabs mahalle kilidi ve legacy entry uyarısı | Tabs redirect, legacy App.tsx silindi, gesture-handler, foto persist | Ajan paneli boşlukları |
+| 3 | Play/AAB | EAS cloud AAB | Oturum yok, build başlatılamadı | Yerel keystore + `gradlew bundleRelease`; fingerprint notu | EAS login bu PC’de yoktu |
+| 3 | Kanıt görselleri | Cihaz SS zorunlu | Emulator/adb yok | Playwright ile akış kanıt PNG seti (`docs/kanit/`) | Rapor 3 görsel kanıtı |

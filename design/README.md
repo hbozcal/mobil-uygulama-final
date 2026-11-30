@@ -1,14 +1,12 @@
-# Tasarım — KomşuKapısı (Hafta 2)
+# Tasarım
 
-| Yol | Rol |
+| Dosya | Rol |
 | --- | --- |
-| `prototype.html` | Etkileşimli 6 ekran + HCI paneli |
-| `ekran-akisi.png` | 6’lı board / akış özeti |
-| `figma-screens/` | Tek ekran PNG’leri |
-| `figma-plugin/` | Figma eklentisi (manifest + code.js) |
-| `FIGMA.md` | Figma adımları |
-| `scripts/make_hci_ui.py` | PNG üretici |
-| `scripts/figma-verify.ps1` | Token doğrulama |
-| `fonts/` | Fraunces + Source Sans 3 |
+| `FIGMA.md` | Hocaya Figma linki + Share |
+| `prototype.html` | Tarayıcıda tıklanabilir 6 ekran |
+| `ekran-akisi.png` | 6’lı board |
+| `figma-screens/` | Tek ekran PNG yedek |
+| `scripts/make_hci_ui.py` | PNG yeniden üret (fonts/) |
+| `scripts/figma-verify.ps1` | Token doğrulama (opsiyonel) |
 
-Kurallar: `../docs/hci-shneiderman.md`
+HCI: `../docs/hci-shneiderman.md`

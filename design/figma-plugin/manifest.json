@@ -1,9 +1,0 @@
-{
-  "name": "KomşuKapısı — HCI Premium Ekranlar",
-  "id": "komsu-kapisi-hci-premium",
-  "api": "1.0.0",
-  "main": "code.js",
-  "editorType": ["figma"],
-  "documentAccess": "dynamic-page",
-  "networkAccess": { "allowedDomains": ["none"] }
-}

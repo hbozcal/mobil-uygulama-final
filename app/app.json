@@ -6,11 +6,14 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "backgroundColor": "#F3F6F2"
-    },
+    "scheme": "komsukapisi",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.hbozcal.komsukapisi",
+      "infoPlist": {
+        "NSCameraUsageDescription": "İlan fotoğrafı eklemek için kamera kullanılır.",
+        "NSPhotoLibraryUsageDescription": "İlan fotoğrafı seçmek için galeri kullanılır."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -20,10 +23,29 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.hbozcal.komsukapisi"
+      "package": "com.hbozcal.komsukapisi",
+      "permissions": [
+        "CAMERA",
+        "READ_MEDIA_IMAGES"
+      ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "backgroundColor": "#F3F6F2"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "İlan fotoğrafı seçmek için galeri erişimi gerekir.",
+          "cameraPermission": "İlan fotoğrafı çekmek için kamera erişimi gerekir."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
     }
   }
 }

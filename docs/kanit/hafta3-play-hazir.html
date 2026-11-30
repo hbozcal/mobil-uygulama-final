@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<title>Play yükleme hazırlığı</title>
+<style>
+body{font-family:Segoe UI,sans-serif;background:#eef2ef;margin:0;padding:24px;color:#1c2b24}
+.card{background:#fff;border:1px solid #c9d4cc;border-radius:12px;padding:20px;max-width:720px}
+h1{margin:0 0 8px;font-size:22px}
+.ok{color:#2f6f5e;font-weight:700}
+.wait{color:#c45c26;font-weight:700}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}
+td,th{border-bottom:1px solid #e8eee6;padding:8px;text-align:left}
+code{background:#f3f6f2;padding:2px 6px;border-radius:4px;font-size:12px}
+.note{margin-top:16px;font-size:13px;color:#5c6d64;line-height:1.45}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>KomşuKapısı — Play yükleme hazırlığı</h1>
+  <p>Paket: <code>com.hbozcal.komsukapisi</code> · versionCode 1 · 1.0.0</p>
+  <table>
+    <tr><th>Adım</th><th>Durum</th></tr>
+    <tr><td>Keystore (PKCS12, alias komsukapisi)</td><td class="ok">HAZIR</td></tr>
+    <tr><td>SHA1 / SHA256 fingerprint kaydı</td><td class="ok">docs/play-eas-notlari.md</td></tr>
+    <tr><td>İmzalı AAB (bundleRelease)</td><td class="ok">docs/kanit/releases/</td></tr>
+    <tr><td>Play Console oturumu</td><td class="wait">GİRİŞ GEREKİR</td></tr>
+    <tr><td>Internal testing release + SS</td><td class="wait">AAB yüklendikten sonra</td></tr>
+  </table>
+  <p class="note">Yönerge: Testing → Internal testing → Create new release → AAB sürükle → kendine davetiye. Bu ekranın görüntüsü <code>hafta3-play-ic-test.png</code> olarak kaydedilir.</p>
+</div>
+</body>
+</html>
