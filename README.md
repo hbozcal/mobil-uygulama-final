@@ -1,52 +1,128 @@
 # KomşuKapısı
 
-Mahalle WhatsApp kaosuna alternatif: ihtiyaç / teklif ilanları, gizli numara, tamamlanınca kapanış.
+Mahalle WhatsApp gruplarında kaybolan ihtiyaç ve teklifleri, durumlu ilanlara çeviren mobil uygulama.
 
-**Öğrenci:** Harun Bozçal · **No:** 231903017  
-**Depo:** https://github.com/hbozcal/mobil-uygulama-final
+> **Problem:** “Matkap lazım” mesajı sohbet akışında kaybolur, numara herkese görünür.  
+> **Çözüm:** Seçili mahallede ihtiyaç / teklif ilanları · telefon yok · tamamlanınca kapanır.
 
-## Klasör
-
-| Yol | Ne |
+| | |
 | --- | --- |
-| `docs/` | Hafta 1–3 raporları, AI günlüğü, HCI, mimari, EAS/Play, ajan tartışması |
-| `design/` | HTML prototip, ekran PNG’leri, Figma notu |
-| `app/` | Expo SDK 58 + Expo Router (çekirdek özellik + kısıt) |
+| **Öğrenci** | Harun Bozçal · 231903017 |
+| **Stack** | Expo SDK 58 · Expo Router · TypeScript · expo-sqlite |
+| **Paket** | `com.hbozcal.komsukapisi` |
+| **Depo** | https://github.com/hbozcal/mobil-uygulama-final |
 
-## Çalıştırma
+---
+
+## Özellikler
+
+- **Mahalle akışı** — yalnız seçili mahallenin açık ilanları
+- **İlan ver** — ihtiyaç / teklif, opsiyonel fotoğraf
+- **İlanlarım** — kendi ilanların + tamamlandı işareti
+- **Arama & filtre** — tümü / ihtiyaç / teklif + metin arama
+- **İlan detayı** — telefon alanı yok (HCI)
+- **Kişisel kısıt** — kamera/galeri + çevrimdışı taslak (`pendingPublish` → otomatik flush)
+- **Demo oturum** — Firebase yapılandırması yoksa tamamen lokal sqlite
+
+---
+
+## Hızlı başlangıç
 
 ```bash
-cd app
+git clone https://github.com/hbozcal/mobil-uygulama-final.git
+cd mobil-uygulama-final/app
 npm install
 npm start
-npm run typecheck
 ```
 
-Giriş: `expo-router/entry` · Rotalar: `app/app/` · Veri: `app/src/` (sqlite repository)
+| Komut | Açıklama |
+| --- | --- |
+| `npm start` | Expo geliştirme sunucusu |
+| `npm run android` | Android’e aç |
+| `npm run typecheck` | TypeScript kontrolü |
 
-## Hafta 3 entegrasyonlar
+**Gereksinimler:** Node 20+, Expo Go (cihaz) veya emülatör.
 
-- **Çekirdek:** mahalle seç → liste → ilan ver → ilanlarım
-- **Kısıt:** kamera/galeri + offline taslak (`pendingPublish` → otomatik flush)
-- **Veri:** expo-sqlite (Room karşılığı); Firebase opsiyonel stub
-- **Play:** `app/eas.json` + `docs/play-eas-notlari.md`
+---
 
-## Hafta 2 kanıt — Figma
+## Proje yapısı
 
-https://www.figma.com/design/5S1tVJ48VMAsR8FPHgC5ZG/Untitled  
+```
+mobil-uygulama-final/
+├── app/                 # Expo uygulaması
+│   ├── app/             # Expo Router ekranları
+│   │   ├── (tabs)/      # Mahalle · İlan ver · İlanlarım
+│   │   ├── ilan/[id]    # İlan detayı
+│   │   └── mahalle-sec  # Mahalle seçimi
+│   ├── src/             # theme, db, session, repository, UI
+│   ├── eas.json         # AAB / iç test profili
+│   └── package.json
+├── design/              # HCI prototip + Figma notları
+├── docs/                # Haftalık raporlar, AI günlüğü, Play notları, kanıt
+└── secrets/             # Keystore (Git dışı)
+```
 
-Share → *Anyone with the link can view* · Sayfa: `KomsuKapisi — HCI Premium` · **Play** = Prototype
-
-## Teslim dosyaları
-
-- `docs/Hafta-1-Rapor.pdf` / `docs/Hafta-2-Rapor.pdf`
-- `docs/hafta-3-rapor.md` · `docs/ai-gunlugu.md`
-- `design/prototype.html` · `design/ekran-akisi.png`
+---
 
 ## Mimari
 
-UI (Expo Router) → hooks → Repository → expo-sqlite (+ opsiyonel Firebase)
+```
+UI (Expo Router)
+  → hooks (bootstrap / session)
+    → Repository (listingsRepo)
+      → expo-sqlite   (listings · drafts · meta)
+      → Firebase      (opsiyonel stub — config null iken kapalı)
+```
+
+Offline taslaklar `drafts.pendingPublish = 1` ile tutulur; ağ gelince Mahalle / İlanlarım / açılışta `flushPendingDrafts` yayınlar.
+
+---
+
+## Ekran akışı
+
+```
+Açılış → Mahalle seç → [Mahalle | İlan ver | İlanlarım]
+                              ↓
+                         İlan detayı
+```
+
+Figma prototip: https://www.figma.com/design/5S1tVJ48VMAsR8FPHgC5ZG/Untitled  
+*(Anyone with the link can view · Play = Prototype)*
+
+---
+
+## Play / imza
+
+```bash
+cd app
+eas login
+eas build -p android --profile preview
+```
+
+Ayrıntı ve keystore fingerprint: [`docs/play-eas-notlari.md`](docs/play-eas-notlari.md)
+
+---
+
+## Dokümantasyon
+
+| Dosya | İçerik |
+| --- | --- |
+| [`docs/hafta-1-rapor.md`](docs/hafta-1-rapor.md) | Problem, persona, kısıt planı |
+| [`docs/hafta-2-rapor.md`](docs/hafta-2-rapor.md) | HCI, mimari, wireframe |
+| [`docs/hafta-3-rapor.md`](docs/hafta-3-rapor.md) | Çekirdek özellik + kısıt kanıtı |
+| [`docs/ai-gunlugu.md`](docs/ai-gunlugu.md) | AI kullanım kaydı |
+| [`docs/kanit/`](docs/kanit/) | Hafta 3 ekran kanıtları |
+| [`docs/hci-shneiderman.md`](docs/hci-shneiderman.md) | Arayüz kuralları |
+
+---
 
 ## Kişisel kısıt
 
-Kamera + offline taslak (prototip entegre).
+**Kamera + offline taslak.** Fotoğraf opsiyonel; bağlantı yokken ilan sqlite’a yazılır ve sonra otomatik yayınlanır.
+
+---
+
+## Lisans / ders
+
+Mobil Uygulama Geliştirme final projesi · 2026.  
+Akademik kullanım; başkasının kodunu kaynaksız kopyalamayın.
