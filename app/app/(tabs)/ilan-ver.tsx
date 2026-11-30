@@ -7,10 +7,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
+import { AppText, PrimaryButton, SecondaryButton } from '../../src/components/ui';
 import { persistPhoto } from '../../src/lib/photos';
 import { getSession } from '../../src/lib/session';
 import {
@@ -19,7 +19,7 @@ import {
   publishListing,
   saveDraft,
 } from '../../src/repository/listingsRepo';
-import { colors, spacing } from '../../src/theme';
+import { colors, radii, spacing, touch } from '../../src/theme';
 import type { ListingType } from '../../src/types';
 
 export default function IlanVerScreen() {
@@ -103,7 +103,9 @@ export default function IlanVerScreen() {
 
       if (!isOnline) {
         await persistDraft(1);
-        setToast('Çevrimdışı: taslak kaydedildi. Bağlantı gelince Mahalle’den yenile / tekrar yayınla.');
+        setToast(
+          'Çevrimdışı: taslak kaydedildi. Bağlantı gelince Mahalle’den yenile / tekrar yayınla.',
+        );
         return;
       }
 
@@ -135,14 +137,26 @@ export default function IlanVerScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.wrap} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      contentContainerStyle={styles.wrap}
+      keyboardShouldPersistTaps="handled"
+      style={{ backgroundColor: colors.canvas }}
+    >
       {!online && (
-        <View style={styles.banner}>
-          <Text style={styles.bannerText}>Çevrimdışı — taslak sqlite’a yazılır (kısıt prototipi).</Text>
+        <View style={styles.banner} accessibilityRole="alert">
+          <AppText variant="bodyStrong" style={{ color: colors.need, fontSize: 13 }}>
+            Çevrimdışı — taslak sqlite’a yazılır (kısıt prototipi).
+          </AppText>
         </View>
       )}
 
-      <Text style={styles.label}>Tür</Text>
+      <AppText variant="caption" style={styles.hintTop}>
+        Tür seçmeden metin yazılmaz
+      </AppText>
+
+      <AppText variant="label" style={styles.label}>
+        Tür
+      </AppText>
       <View style={styles.row}>
         {(['need', 'offer'] as ListingType[]).map((t) => {
           const active = type === t;
@@ -151,119 +165,152 @@ export default function IlanVerScreen() {
             <Pressable
               key={t}
               onPress={() => setType(t)}
-              style={[styles.typeBtn, active && { backgroundColor: c, borderColor: c }]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={t === 'need' ? 'İhtiyaç' : 'Teklif'}
+              style={[
+                styles.typeBtn,
+                active && { backgroundColor: c, borderColor: c },
+              ]}
             >
-              <Text style={[styles.typeText, active && { color: colors.white }]}>
+              <AppText
+                variant="bodyStrong"
+                style={{ color: active ? colors.white : colors.ink }}
+              >
                 {t === 'need' ? 'İhtiyaç' : 'Teklif'}
-              </Text>
+              </AppText>
             </Pressable>
           );
         })}
       </View>
 
-      <Text style={styles.label}>Başlık *</Text>
+      <AppText variant="label" style={styles.label}>
+        Başlık
+      </AppText>
       <TextInput
         style={styles.input}
         value={title}
         onChangeText={setTitle}
         onBlur={() => persistDraft(0)}
         placeholder="Örn. Matkap lazım bugün"
-        placeholderTextColor={colors.muted}
+        placeholderTextColor={colors.mutedSoft}
+        accessibilityLabel="Başlık"
       />
 
-      <Text style={styles.label}>Açıklama</Text>
+      <AppText variant="label" style={styles.label}>
+        Açıklama
+      </AppText>
       <TextInput
         style={[styles.input, styles.area]}
         value={description}
         onChangeText={setDescription}
         onBlur={() => persistDraft(0)}
         placeholder="Kısa not (telefon yazma)"
-        placeholderTextColor={colors.muted}
+        placeholderTextColor={colors.mutedSoft}
         multiline
+        accessibilityLabel="Açıklama"
       />
 
-      <Text style={styles.label}>Fotoğraf (kamera / galeri — kişisel kısıt)</Text>
-      <View style={styles.row}>
-        <Pressable style={styles.secondary} onPress={takePhoto}>
-          <Text style={styles.secondaryText}>Kamera</Text>
-        </Pressable>
-        <Pressable style={styles.secondary} onPress={pickPhoto}>
-          <Text style={styles.secondaryText}>Galeri</Text>
-        </Pressable>
+      <View style={styles.privacyNote}>
+        <AppText variant="bodyStrong" style={{ fontSize: 13 }}>
+          Telefon numarası bu formda yok.
+        </AppText>
+        <AppText variant="caption" style={{ marginTop: 2, color: colors.mutedSoft }}>
+          Yanıtlar uygulama içi mesajla gelir.
+        </AppText>
       </View>
-      {photoUri ? <Image source={{ uri: photoUri }} style={styles.preview} /> : null}
 
-      <Pressable
-        style={[styles.publish, busy && { opacity: 0.6 }]}
-        onPress={onPublish}
-        disabled={busy}
-      >
-        <Text style={styles.publishText}>{busy ? 'Kaydediliyor…' : 'Yayınla'}</Text>
-      </Pressable>
+      <AppText variant="label" style={styles.label}>
+        Fotoğraf
+      </AppText>
+      <View style={styles.row}>
+        <View style={{ flex: 1 }}>
+          <SecondaryButton label="Kamera" onPress={takePhoto} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <SecondaryButton label="Galeri" onPress={pickPhoto} />
+        </View>
+      </View>
+      {photoUri ? (
+        <Image
+          source={{ uri: photoUri }}
+          style={styles.preview}
+          accessibilityLabel="Seçilen fotoğraf"
+        />
+      ) : null}
 
-      {toast ? <Text style={styles.toast}>{toast}</Text> : null}
-      <Text style={styles.note}>Telefon alanı yok (HCI). Taslaklar expo-sqlite’da tutulur.</Text>
+      <View style={{ marginTop: spacing.lg }}>
+        <PrimaryButton
+          label={busy ? 'Kaydediliyor…' : 'Yayınla'}
+          onPress={onPublish}
+          disabled={busy}
+          tone={type === 'need' ? 'need' : 'offer'}
+        />
+      </View>
+
+      {toast ? (
+        <AppText variant="bodyStrong" style={styles.toast}>
+          {toast}
+        </AppText>
+      ) : null}
+      <AppText variant="caption" style={styles.note}>
+        Telefon alanı yok (HCI). Taslaklar expo-sqlite’da tutulur.
+      </AppText>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: spacing.lg, backgroundColor: colors.soft },
+  wrap: { padding: spacing.lg, backgroundColor: colors.canvas, paddingBottom: 48 },
   banner: {
     backgroundColor: colors.needBg,
     padding: spacing.sm,
-    borderRadius: 8,
+    borderRadius: radii.md,
     marginBottom: spacing.md,
   },
-  bannerText: { color: colors.need, fontWeight: '600' },
-  label: { fontWeight: '700', color: colors.ink, marginBottom: 6, marginTop: 8 },
+  hintTop: { color: colors.mutedSoft, marginBottom: spacing.sm },
+  label: { marginBottom: 6, marginTop: 10, color: colors.muted },
   row: { flexDirection: 'row', gap: 10, marginBottom: 8 },
   typeBtn: {
     flex: 1,
+    minHeight: touch.min,
     borderWidth: 1.5,
     borderColor: colors.line,
     backgroundColor: colors.white,
-    paddingVertical: 12,
-    borderRadius: 10,
+    borderRadius: radii.md,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  typeText: { fontWeight: '700', color: colors.ink },
   input: {
+    minHeight: touch.min,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 10,
-    paddingHorizontal: 12,
+    borderRadius: radii.md,
+    paddingHorizontal: 14,
     paddingVertical: 12,
     color: colors.ink,
+    fontFamily: 'Inter_400Regular',
+    fontSize: 15,
     marginBottom: 4,
   },
   area: { minHeight: 90, textAlignVertical: 'top' },
-  secondary: {
-    flex: 1,
+  privacyNote: {
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
+    backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: colors.white,
-    paddingVertical: 12,
-    borderRadius: 10,
-    alignItems: 'center',
+    borderRadius: radii.md,
+    padding: spacing.md,
   },
-  secondaryText: { fontWeight: '600', color: colors.ink },
   preview: {
     width: '100%',
     height: 180,
-    borderRadius: 12,
+    borderRadius: radii.lg,
     marginTop: 10,
     backgroundColor: colors.line,
   },
-  publish: {
-    marginTop: 20,
-    backgroundColor: colors.need,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  publishText: { color: colors.white, fontWeight: '700', fontSize: 16 },
-  toast: { marginTop: 14, color: colors.offer, fontWeight: '600', textAlign: 'center' },
-  note: { marginTop: 16, color: colors.muted, fontSize: 12, lineHeight: 18 },
+  toast: { marginTop: 14, color: colors.offer, textAlign: 'center' },
+  note: { marginTop: 16, lineHeight: 18 },
 });

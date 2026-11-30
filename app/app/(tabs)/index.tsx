@@ -6,11 +6,11 @@ import {
   Pressable,
   RefreshControl,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
 import { ListingCard } from '../../src/components/ListingCard';
+import { AppText, FilterChip } from '../../src/components/ui';
 import { NEIGHBORHOODS } from '../../src/data/neighborhoods';
 import { getSession } from '../../src/lib/session';
 import {
@@ -19,7 +19,7 @@ import {
   listOpenByMahalle,
   seedIfEmpty,
 } from '../../src/repository/listingsRepo';
-import { colors, spacing } from '../../src/theme';
+import { colors, radii, spacing, touch } from '../../src/theme';
 import type { Listing, ListingType } from '../../src/types';
 
 type FilterType = ListingType | 'all';
@@ -76,11 +76,21 @@ export default function MahalleScreen() {
   return (
     <View style={styles.wrap}>
       <View style={styles.headerRow}>
-        <View style={styles.chip}>
-          <Text style={styles.chipText}>{mahalleName || 'Mahalle'} · ~1 km</Text>
+        <View style={styles.chip} accessibilityRole="text">
+          <AppText variant="caption" style={{ color: colors.offer, fontFamily: 'Inter_600SemiBold' }}>
+            {mahalleName || 'Mahalle'} · ~1 km
+          </AppText>
         </View>
-        <Pressable onPress={() => router.push('/mahalle-sec')} hitSlop={8}>
-          <Text style={styles.change}>Değiştir</Text>
+        <Pressable
+          onPress={() => router.push('/mahalle-sec')}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Mahalle değiştir"
+          style={styles.changeHit}
+        >
+          <AppText variant="bodyStrong" style={{ fontSize: 13 }}>
+            Değiştir
+          </AppText>
         </Pressable>
       </View>
 
@@ -89,34 +99,34 @@ export default function MahalleScreen() {
         value={query}
         onChangeText={setQuery}
         placeholder="Başlık, açıklama veya komşu ara"
-        placeholderTextColor={colors.muted}
+        placeholderTextColor={colors.mutedSoft}
         clearButtonMode="while-editing"
+        accessibilityLabel="İlan ara"
+        returnKeyType="search"
       />
 
-      <View style={styles.filters}>
+      <View style={styles.filters} accessibilityRole="tablist">
         {(
           [
             ['all', 'Tümü', counts.all],
             ['need', 'İhtiyaç', counts.need],
             ['offer', 'Teklif', counts.offer],
           ] as const
-        ).map(([key, label, count]) => {
-          const active = filter === key;
-          return (
-            <Pressable
-              key={key}
-              onPress={() => setFilter(key)}
-              style={[styles.filterBtn, active && styles.filterActive]}
-            >
-              <Text style={[styles.filterText, active && styles.filterTextActive]}>
-                {label} ({count})
-              </Text>
-            </Pressable>
-          );
-        })}
+        ).map(([key, label, count]) => (
+          <FilterChip
+            key={key}
+            label={`${label} (${count})`}
+            selected={filter === key}
+            onPress={() => setFilter(key)}
+          />
+        ))}
       </View>
 
-      {syncNote ? <Text style={styles.sync}>{syncNote}</Text> : null}
+      {syncNote ? (
+        <AppText variant="caption" style={styles.sync}>
+          {syncNote}
+        </AppText>
+      ) : null}
 
       <FlatList
         data={visible}
@@ -125,6 +135,8 @@ export default function MahalleScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
+            tintColor={colors.ink}
+            colors={[colors.ink]}
             onRefresh={async () => {
               setRefreshing(true);
               await load();
@@ -133,11 +145,11 @@ export default function MahalleScreen() {
           />
         }
         ListEmptyComponent={
-          <Text style={styles.empty}>
+          <AppText variant="caption" style={styles.empty}>
             {items.length === 0
               ? 'Bu mahallede henüz açık ilan yok. İlk ilanı sen ver.'
               : 'Arama / filtreye uyan ilan yok. Filtreyi temizle veya başka kelime dene.'}
-          </Text>
+          </AppText>
         }
         renderItem={({ item }) => (
           <ListingCard
@@ -151,7 +163,7 @@ export default function MahalleScreen() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: colors.soft },
+  wrap: { flex: 1, backgroundColor: colors.canvas },
   headerRow: {
     marginHorizontal: spacing.md,
     marginTop: spacing.sm,
@@ -163,20 +175,22 @@ const styles = StyleSheet.create({
     backgroundColor: colors.offerBg,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: radii.md,
   },
-  chipText: { color: colors.offer, fontWeight: '600', fontSize: 13 },
-  change: { color: colors.ink, fontWeight: '700', fontSize: 13 },
+  changeHit: { minHeight: touch.min, justifyContent: 'center', paddingHorizontal: 4 },
   search: {
     marginHorizontal: spacing.md,
     marginTop: spacing.sm,
+    minHeight: touch.min,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
+    borderRadius: radii.md,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     color: colors.ink,
+    fontFamily: 'Inter_400Regular',
+    fontSize: 15,
   },
   filters: {
     flexDirection: 'row',
@@ -184,24 +198,11 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.md,
     marginTop: spacing.sm,
   },
-  filterBtn: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.white,
-    borderRadius: 10,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  filterActive: { backgroundColor: colors.ink, borderColor: colors.ink },
-  filterText: { fontSize: 12, fontWeight: '600', color: colors.ink },
-  filterTextActive: { color: colors.white },
   sync: {
     marginHorizontal: spacing.md,
     marginTop: 8,
     color: colors.offer,
-    fontWeight: '600',
-    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
   },
-  empty: { color: colors.muted, textAlign: 'center', marginTop: 40, lineHeight: 22 },
+  empty: { textAlign: 'center', marginTop: 40, lineHeight: 22 },
 });

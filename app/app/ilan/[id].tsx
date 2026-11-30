@@ -1,8 +1,9 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, View } from 'react-native';
+import { AppText, Surface } from '../../src/components/ui';
 import { getListingById } from '../../src/repository/listingsRepo';
-import { colors, spacing } from '../../src/theme';
+import { colors, radii, spacing } from '../../src/theme';
 import type { Listing } from '../../src/types';
 
 export default function IlanDetayScreen() {
@@ -38,7 +39,7 @@ export default function IlanDetayScreen() {
   if (!item) {
     return (
       <View style={styles.center}>
-        <Text style={styles.missing}>İlan bulunamadı veya kaldırılmış.</Text>
+        <AppText variant="caption">İlan bulunamadı veya kaldırılmış.</AppText>
       </View>
     );
   }
@@ -48,51 +49,76 @@ export default function IlanDetayScreen() {
   return (
     <>
       <Stack.Screen options={{ title: isNeed ? 'İhtiyaç' : 'Teklif' }} />
-      <ScrollView contentContainerStyle={styles.wrap}>
+      <ScrollView contentContainerStyle={styles.wrap} style={{ backgroundColor: colors.canvas }}>
         <View
           style={[
             styles.badge,
             { backgroundColor: isNeed ? colors.needBg : colors.offerBg },
           ]}
         >
-          <Text style={{ color: isNeed ? colors.need : colors.offer, fontWeight: '700' }}>
-            {isNeed ? 'İHTİYAÇ' : 'TEKLİF'}
-          </Text>
+          <AppText
+            variant="label"
+            style={{ color: isNeed ? colors.need : colors.offer }}
+          >
+            {isNeed ? 'İhtiyaç' : 'Teklif'}
+          </AppText>
         </View>
-        <Text style={styles.title}>{item.title}</Text>
-        <Text style={styles.meta}>
+        <AppText variant="display" style={{ fontSize: 24, lineHeight: 30, marginBottom: 8 }}>
+          {item.title}
+        </AppText>
+        <AppText variant="caption" style={{ marginBottom: spacing.md }}>
           {item.authorName} · {item.status === 'open' ? 'Açık' : 'Tamamlandı'}
-        </Text>
-        {!!item.description && <Text style={styles.body}>{item.description}</Text>}
-        {!!item.imageUri && <Image source={{ uri: item.imageUri }} style={styles.photo} />}
-        <Text style={styles.note}>
+        </AppText>
+        {!!item.description && (
+          <AppText variant="body" style={{ marginBottom: spacing.md, fontSize: 16, lineHeight: 24 }}>
+            {item.description}
+          </AppText>
+        )}
+        {!!item.imageUri && (
+          <Image
+            source={{ uri: item.imageUri }}
+            style={styles.photo}
+            accessibilityLabel="İlan fotoğrafı"
+          />
+        )}
+        <Surface style={styles.tip}>
+          <AppText variant="label" style={{ color: colors.muted, marginBottom: 4 }}>
+            Güven ipucu
+          </AppText>
+          <AppText variant="caption">
+            Tanımadığın komşuyla kalabalık yerde buluş. Numara kartta yok.
+          </AppText>
+        </Surface>
+        <AppText variant="caption" style={styles.note}>
           Telefon numarası uygulamada gösterilmez. Yanıt için mahallede yüz yüze / kapı notu.
-        </Text>
+        </AppText>
       </ScrollView>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
-  missing: { color: colors.muted },
-  wrap: { padding: spacing.lg, backgroundColor: colors.soft },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.canvas,
+  },
+  wrap: { padding: spacing.lg, backgroundColor: colors.canvas, paddingBottom: 48 },
   badge: {
     alignSelf: 'flex-start',
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 6,
+    borderRadius: radii.sm,
     marginBottom: 12,
   },
-  title: { fontSize: 24, fontWeight: '700', color: colors.ink, marginBottom: 8 },
-  meta: { fontSize: 13, color: colors.muted, marginBottom: 16 },
-  body: { fontSize: 16, lineHeight: 24, color: colors.ink, marginBottom: 16 },
   photo: {
     width: '100%',
     height: 220,
-    borderRadius: 12,
+    borderRadius: radii.lg,
     backgroundColor: colors.line,
-    marginBottom: 16,
+    marginBottom: spacing.md,
   },
-  note: { fontSize: 12, color: colors.muted, lineHeight: 18 },
+  tip: { marginBottom: spacing.md, ...{ shadowOpacity: 0, elevation: 0 } },
+  note: { lineHeight: 18 },
 });

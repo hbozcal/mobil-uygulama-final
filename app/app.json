@@ -42,7 +42,8 @@
           "photosPermission": "İlan fotoğrafı seçmek için galeri erişimi gerekir.",
           "cameraPermission": "İlan fotoğrafı çekmek için kamera erişimi gerekir."
         }
-      ]
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true

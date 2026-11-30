@@ -1,6 +1,7 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, spacing } from '../theme';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { colors, elevation, radii, spacing } from '../theme';
 import type { Listing } from '../types';
+import { AppText } from './ui';
 
 function timeAgo(ts: number) {
   const m = Math.max(1, Math.round((Date.now() - ts) / 60000));
@@ -19,8 +20,16 @@ export function ListingCard({
 }) {
   const isNeed = item.type === 'need';
   return (
-    <Pressable onPress={onPress} style={styles.card}>
-      <View style={[styles.bar, { backgroundColor: isNeed ? colors.need : colors.offer }]} />
+    <Pressable
+      onPress={onPress}
+      accessibilityRole={onPress ? 'button' : 'none'}
+      accessibilityLabel={`${isNeed ? 'İhtiyaç' : 'Teklif'}: ${item.title}`}
+      style={({ pressed }) => [styles.card, pressed && onPress && styles.pressed]}
+    >
+      <View
+        style={[styles.bar, { backgroundColor: isNeed ? colors.need : colors.offer }]}
+        importantForAccessibility="no"
+      />
       <View style={styles.body}>
         <View
           style={[
@@ -28,17 +37,35 @@ export function ListingCard({
             { backgroundColor: isNeed ? colors.needBg : colors.offerBg },
           ]}
         >
-          <Text style={{ color: isNeed ? colors.need : colors.offer, fontWeight: '700', fontSize: 11 }}>
-            {isNeed ? 'İHTİYAÇ' : 'TEKLİF'}
-          </Text>
+          <AppText
+            variant="label"
+            style={{
+              color: isNeed ? colors.need : colors.offer,
+              fontSize: 11,
+              letterSpacing: 0.6,
+            }}
+          >
+            {isNeed ? 'İhtiyaç' : 'Teklif'}
+          </AppText>
         </View>
-        <Text style={styles.title}>{item.title}</Text>
-        {!!item.description && <Text style={styles.desc} numberOfLines={2}>{item.description}</Text>}
-        <Text style={styles.meta}>
-          {item.authorName} · {timeAgo(item.createdAt)} · {item.status === 'open' ? 'Açık' : 'Kapalı'}
-        </Text>
+        <AppText variant="headline" style={{ marginBottom: 4 }}>
+          {item.title}
+        </AppText>
+        {!!item.description && (
+          <AppText variant="caption" numberOfLines={2} style={{ marginBottom: 6 }}>
+            {item.description}
+          </AppText>
+        )}
+        <AppText variant="caption" style={{ color: colors.mutedSoft }}>
+          {item.authorName} · {timeAgo(item.createdAt)} ·{' '}
+          {item.status === 'open' ? 'Açık' : 'Kapalı'}
+        </AppText>
         {!!item.imageUri && (
-          <Image source={{ uri: item.imageUri }} style={styles.thumb} />
+          <Image
+            source={{ uri: item.imageUri }}
+            style={styles.thumb}
+            accessibilityLabel="İlan fotoğrafı"
+          />
         )}
       </View>
     </Pressable>
@@ -49,29 +76,28 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     backgroundColor: colors.white,
-    borderRadius: 12,
+    borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.line,
     overflow: 'hidden',
     marginBottom: spacing.sm,
+    ...elevation.card,
   },
-  bar: { width: 6 },
+  pressed: { opacity: 0.92 },
+  bar: { width: 4 },
   body: { flex: 1, padding: spacing.md },
   badge: {
     alignSelf: 'flex-start',
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4,
+    paddingVertical: 4,
+    borderRadius: radii.sm,
     marginBottom: 6,
   },
-  title: { fontSize: 16, fontWeight: '700', color: colors.ink, marginBottom: 4 },
-  desc: { fontSize: 13, color: colors.muted, marginBottom: 6 },
-  meta: { fontSize: 12, color: colors.muted },
   thumb: {
     marginTop: 10,
     width: '100%',
     height: 140,
-    borderRadius: 8,
+    borderRadius: radii.md,
     backgroundColor: colors.soft,
   },
 });

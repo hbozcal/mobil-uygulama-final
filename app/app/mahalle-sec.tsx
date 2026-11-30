@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { AppText } from '../src/components/ui';
 import { NEIGHBORHOODS } from '../src/data/neighborhoods';
 import { updateSession } from '../src/lib/session';
 import { seedIfEmpty } from '../src/repository/listingsRepo';
-import { colors, spacing } from '../src/theme';
+import { colors, elevation, radii, spacing, touch } from '../src/theme';
 
 export default function MahalleSecScreen() {
   async function choose(id: string) {
@@ -14,13 +15,21 @@ export default function MahalleSecScreen() {
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.lead}>
+      <AppText variant="caption" style={styles.lead}>
         Konum kapalı varsayılan. Mahalleni seç; ilanlar yalnız buraya düşer.
-      </Text>
+      </AppText>
       {NEIGHBORHOODS.map((n) => (
-        <Pressable key={n.id} style={styles.row} onPress={() => choose(n.id)}>
-          <Text style={styles.name}>{n.name}</Text>
-          <Text style={styles.city}>{n.city}</Text>
+        <Pressable
+          key={n.id}
+          style={({ pressed }) => [styles.row, pressed && { opacity: 0.9 }]}
+          onPress={() => choose(n.id)}
+          accessibilityRole="button"
+          accessibilityLabel={`${n.name}, ${n.city}`}
+        >
+          <AppText variant="headline">{n.name}</AppText>
+          <AppText variant="caption" style={{ marginTop: 4 }}>
+            {n.city}
+          </AppText>
         </Pressable>
       ))}
     </View>
@@ -28,16 +37,17 @@ export default function MahalleSecScreen() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, padding: spacing.lg, backgroundColor: colors.soft },
-  lead: { color: colors.muted, marginBottom: spacing.lg, lineHeight: 22 },
+  wrap: { flex: 1, padding: spacing.lg, backgroundColor: colors.canvas },
+  lead: { marginBottom: spacing.lg, lineHeight: 22 },
   row: {
+    minHeight: touch.min + 8,
     backgroundColor: colors.white,
-    borderRadius: 12,
+    borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.line,
     padding: spacing.md,
     marginBottom: spacing.sm,
+    justifyContent: 'center',
+    ...elevation.card,
   },
-  name: { fontSize: 17, fontWeight: '700', color: colors.ink },
-  city: { fontSize: 13, color: colors.muted, marginTop: 4 },
 });

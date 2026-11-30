@@ -1,8 +1,9 @@
 import * as Network from 'expo-network';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { ListingCard } from '../../src/components/ListingCard';
+import { AppText, PrimaryButton } from '../../src/components/ui';
 import { getSession } from '../../src/lib/session';
 import {
   closeListing,
@@ -10,7 +11,7 @@ import {
   listByAuthor,
   listPendingDrafts,
 } from '../../src/repository/listingsRepo';
-import { colors, spacing } from '../../src/theme';
+import { colors, radii, spacing } from '../../src/theme';
 import type { Draft, Listing } from '../../src/types';
 
 export default function IlanlarimScreen() {
@@ -48,28 +49,54 @@ export default function IlanlarimScreen() {
 
   return (
     <View style={styles.wrap}>
+      <AppText variant="caption" style={styles.subhead}>
+        Düzenle · tamamla · gizlilik
+      </AppText>
+
       {pending.length > 0 && (
-        <View style={styles.pendingBox}>
-          <Text style={styles.pendingTitle}>Bekleyen taslak ({pending.length})</Text>
-          <Text style={styles.pendingText}>
-            Çevrimdışı kaydedildi. Bağlantı gelince Mahalle veya İlanlarım yenilenince otomatik yayınlanır.
-          </Text>
+        <View style={styles.pendingBox} accessibilityRole="summary">
+          <AppText variant="bodyStrong" style={{ color: colors.need }}>
+            Bekleyen taslak ({pending.length})
+          </AppText>
+          <AppText variant="caption" style={{ color: colors.need, marginTop: 4 }}>
+            Çevrimdışı kaydedildi. Bağlantı gelince Mahalle veya İlanlarım yenilenince otomatik
+            yayınlanır.
+          </AppText>
         </View>
       )}
+
       <FlatList
         data={items}
         keyExtractor={(i) => i.id}
         contentContainerStyle={{ padding: spacing.md, paddingBottom: 40 }}
         ListEmptyComponent={
-          <Text style={styles.empty}>Henüz kendi ilanın yok.</Text>
+          <AppText variant="caption" style={styles.empty}>
+            Henüz kendi ilanın yok.
+          </AppText>
+        }
+        ListFooterComponent={
+          <View style={styles.privacy}>
+            <AppText variant="bodyStrong" style={{ fontSize: 13 }}>
+              Gizlilik
+            </AppText>
+            <AppText variant="caption" style={{ marginTop: 4, color: colors.mutedSoft }}>
+              Hassas konum: kapalı (varsayılan)
+            </AppText>
+            <AppText variant="caption" style={{ color: colors.mutedSoft }}>
+              Bildirim: yalnızca kendi ilanıma yanıt
+            </AppText>
+          </View>
         }
         renderItem={({ item }) => (
           <View>
             <ListingCard item={item} />
             {item.status === 'open' && (
-              <Pressable style={styles.closeBtn} onPress={() => onClose(item.id)}>
-                <Text style={styles.closeText}>Tamamlandı olarak işaretle</Text>
-              </Pressable>
+              <View style={{ marginBottom: spacing.md, marginTop: -2 }}>
+                <PrimaryButton
+                  label="Tamamlandı olarak işaretle"
+                  onPress={() => onClose(item.id)}
+                />
+              </View>
             )}
           </View>
         )}
@@ -79,24 +106,26 @@ export default function IlanlarimScreen() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: colors.soft },
+  wrap: { flex: 1, backgroundColor: colors.canvas },
+  subhead: {
+    marginHorizontal: spacing.md,
+    marginTop: spacing.sm,
+    color: colors.mutedSoft,
+  },
   pendingBox: {
     margin: spacing.md,
     marginBottom: 0,
     backgroundColor: colors.needBg,
-    borderRadius: 10,
+    borderRadius: radii.md,
     padding: spacing.md,
   },
-  pendingTitle: { fontWeight: '700', color: colors.need },
-  pendingText: { color: colors.need, marginTop: 4, fontSize: 13 },
-  empty: { textAlign: 'center', color: colors.muted, marginTop: 40 },
-  closeBtn: {
-    backgroundColor: colors.ink,
-    marginBottom: spacing.md,
-    marginTop: -4,
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
+  empty: { textAlign: 'center', marginTop: 40 },
+  privacy: {
+    marginTop: spacing.md,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radii.lg,
+    padding: spacing.md,
   },
-  closeText: { color: colors.white, fontWeight: '700' },
 });
