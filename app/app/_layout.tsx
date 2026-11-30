@@ -19,6 +19,7 @@ export default function RootLayout() {
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="mahalle-sec" options={{ title: 'Mahalle seç' }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="ilan/[id]" options={{ title: 'İlan' }} />
       </Stack>
     </>
   );

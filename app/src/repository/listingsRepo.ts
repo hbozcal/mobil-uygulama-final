@@ -86,6 +86,29 @@ export async function listOpenByMahalle(mahalleId: string): Promise<Listing[]> {
   );
 }
 
+export async function getListingById(id: string): Promise<Listing | null> {
+  const db = await getDb();
+  return (
+    (await db.getFirstAsync<Listing>(`SELECT * FROM listings WHERE id = ?`, [id])) ?? null
+  );
+}
+
+export function filterListings(
+  items: Listing[],
+  opts: { type?: ListingType | 'all'; query?: string },
+): Listing[] {
+  const q = opts.query?.trim().toLocaleLowerCase('tr') ?? '';
+  return items.filter((item) => {
+    if (opts.type && opts.type !== 'all' && item.type !== opts.type) return false;
+    if (!q) return true;
+    return (
+      item.title.toLocaleLowerCase('tr').includes(q) ||
+      item.description.toLocaleLowerCase('tr').includes(q) ||
+      item.authorName.toLocaleLowerCase('tr').includes(q)
+    );
+  });
+}
+
 export async function listByAuthor(authorId: string): Promise<Listing[]> {
   const db = await getDb();
   return db.getAllAsync<Listing>(

@@ -9,7 +9,7 @@ export default function MahalleSecScreen() {
   async function choose(id: string) {
     await updateSession({ mahalleId: id });
     await seedIfEmpty(id);
-    router.replace('/');
+    router.replace('/(tabs)');
   }
 
   return (
