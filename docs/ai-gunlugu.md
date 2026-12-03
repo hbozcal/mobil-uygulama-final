@@ -20,3 +20,4 @@ Eski satırlar silinmez.
 | 3 | Entegrasyon QA | Tüm checklist doğrula | 13 madde PASS; tabs mahalle kilidi ve legacy entry uyarısı | Tabs redirect, legacy App.tsx silindi, gesture-handler, foto persist | Ajan paneli boşlukları |
 | 3 | Play/AAB | EAS cloud AAB | Oturum yok, build başlatılamadı | Yerel keystore + `gradlew bundleRelease`; fingerprint notu | EAS login bu PC’de yoktu |
 | 3 | Kanıt görselleri | Cihaz SS zorunlu | Emulator/adb yok | Playwright ile akış kanıt PNG seti (`docs/kanit/`) | Rapor 3 görsel kanıtı |
+| 3 | Dil tercihi / Rapor 3 | Kotlin vs TS gerekçesi yaz | “Hepsi olur” genellemesi | TypeScript+Expo gerekçesini rapora + README’ye sabitledim; PDF ürettim | Hocanın dil tercihi maddesi |
