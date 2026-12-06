@@ -10,20 +10,30 @@
     },
     "preview": {
       "distribution": "internal",
+      "credentialsSource": "local",
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "ANDROID_VERSION_CODE": "1"
       }
     },
     "production": {
+      "credentialsSource": "local",
       "android": {
         "buildType": "app-bundle"
+      },
+      "autoIncrement": true,
+      "env": {
+        "ANDROID_VERSION_CODE": "1"
       }
     }
   },
   "submit": {
     "production": {
       "android": {
-        "track": "internal"
+        "track": "internal",
+        "releaseStatus": "draft"
       }
     }
   }

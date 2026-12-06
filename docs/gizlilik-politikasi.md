@@ -18,12 +18,13 @@ KomşuKapısı, mahalle ölçeğinde ihtiyaç ve teklif ilanlarını gösteren b
 | İlan başlığı, açıklama, tür, durum | Yardımlaşma akışı | Cihazda (isteğe bağlı bulut stub) |
 | İlan fotoğrafı (opsiyonel) | İlanı görselleştirmek | Cihazda; kamera/galeri izni gerekir |
 | Ağ durumu | Çevrimdışı taslağı yönetmek | Cihazda |
+| İlan / yanıt senkronu (opsiyonel) | Cihazlar arası mahalle akışı | Yapılandırılmış sync hub veya Firestore |
 
 Hassas konum varsayılan olarak **kapalıdır**; mahalle kullanıcı tarafından seçilir.
 
 ## 3. Paylaşım
 
-Veriler üçüncü taraflara satılmaz. Reklam SDK’sı kullanılmaz. Firebase yapılandırması yoksa uygulama tamamen cihazda çalışır.
+Veriler üçüncü taraflara satılmaz. Reklam SDK’sı kullanılmaz. Uzak sync URL / Firebase yoksa uygulama tamamen cihazda (sqlite) çalışır; Play incelemesi için hesap gerekmez.
 
 ## 4. İzinler
 

@@ -1,6 +1,6 @@
 import * as Network from 'expo-network';
 import { type Href, router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -19,6 +19,12 @@ import {
   listOpenByMahalle,
   seedIfEmpty,
 } from '../../src/repository/listingsRepo';
+import {
+  countPendingOutbox,
+  getActiveSyncLabel,
+  startMahalleRealtime,
+  syncMahalle,
+} from '../../src/repository/syncRepo';
 import { colors, radii, spacing, touch } from '../../src/theme';
 import type { Listing, ListingType } from '../../src/types';
 
@@ -26,6 +32,7 @@ type FilterType = ListingType | 'all';
 
 export default function MahalleScreen() {
   const [items, setItems] = useState<Listing[]>([]);
+  const [mahalleId, setMahalleId] = useState<string | null>(null);
   const [mahalleName, setMahalleName] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [syncNote, setSyncNote] = useState<string | null>(null);
@@ -35,17 +42,26 @@ export default function MahalleScreen() {
   const load = useCallback(async () => {
     const s = await getSession();
     if (!s.mahalleId) return;
+    setMahalleId(s.mahalleId);
 
     const net = await Network.getNetworkStateAsync();
     const online = !!net.isConnected && net.isInternetReachable !== false;
+    const pending = await countPendingOutbox();
+    const notes: string[] = [];
     if (online) {
       const n = await flushPendingDrafts({
         uid: s.uid,
         displayName: s.displayName,
         mahalleId: s.mahalleId,
       });
-      setSyncNote(n > 0 ? `${n} çevrimdışı taslak yayınlandı.` : null);
+      const sync = await syncMahalle(s.mahalleId);
+      if (n > 0) notes.push(`${n} çevrimdışı taslak yayınlandı`);
+      if (sync.flushed > 0) notes.push(`${sync.flushed} işlem senkronlandı`);
+    } else if (pending > 0) {
+      notes.push(`${pending} işlem gönderilmeyi bekliyor`);
     }
+    notes.push(getActiveSyncLabel());
+    setSyncNote(notes.join(' · '));
 
     await seedIfEmpty(s.mahalleId);
     const list = await listOpenByMahalle(s.mahalleId);
@@ -58,6 +74,13 @@ export default function MahalleScreen() {
       load();
     }, [load]),
   );
+
+  useEffect(() => {
+    if (!mahalleId) return;
+    return startMahalleRealtime(mahalleId, () => {
+      load();
+    });
+  }, [mahalleId, load]);
 
   const visible = useMemo(
     () => filterListings(items, { type: filter, query }),

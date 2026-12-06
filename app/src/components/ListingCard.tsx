@@ -1,4 +1,5 @@
 import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { statusLabel } from '../lib/status';
 import { colors, elevation, radii, spacing } from '../theme';
 import type { Listing } from '../types';
 import { AppText } from './ui';
@@ -57,8 +58,7 @@ export function ListingCard({
           </AppText>
         )}
         <AppText variant="caption" style={{ color: colors.mutedSoft }}>
-          {item.authorName} · {timeAgo(item.createdAt)} ·{' '}
-          {item.status === 'open' ? 'Açık' : 'Kapalı'}
+          {item.authorName} · {timeAgo(item.createdAt)} · {statusLabel(item.status)}
         </AppText>
         {!!item.imageUri && (
           <Image

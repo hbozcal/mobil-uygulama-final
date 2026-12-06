@@ -1,0 +1,80 @@
+import { getDb } from '../lib/db';
+import { normalizeStatus } from '../lib/status';
+import type { Listing, ListingResponse } from '../types';
+
+export function mapListing(row: Listing): Listing {
+  return {
+    ...row,
+    status: normalizeStatus(row.status),
+    updatedAt: row.updatedAt || row.createdAt,
+  };
+}
+
+export async function upsertListing(item: Listing) {
+  const db = await getDb();
+  const status = normalizeStatus(item.status);
+  const updatedAt = item.updatedAt || item.createdAt || Date.now();
+  await db.runAsync(
+    `INSERT OR REPLACE INTO listings
+      (id, type, title, description, status, authorId, authorName, mahalleId, imageUri, createdAt, updatedAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      item.id,
+      item.type,
+      item.title,
+      item.description,
+      status,
+      item.authorId,
+      item.authorName,
+      item.mahalleId,
+      item.imageUri ?? null,
+      item.createdAt,
+      updatedAt,
+    ],
+  );
+}
+
+export async function upsertResponse(r: ListingResponse) {
+  const db = await getDb();
+  await db.runAsync(
+    `INSERT OR REPLACE INTO responses
+      (id, listingId, fromUserId, fromUserName, message, kind, createdAt, updatedAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      r.id,
+      r.listingId,
+      r.fromUserId,
+      r.fromUserName,
+      r.message,
+      r.kind,
+      r.createdAt,
+      r.updatedAt,
+    ],
+  );
+}
+
+export async function listListingsByMahalle(mahalleId: string): Promise<Listing[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<Listing>(
+    `SELECT * FROM listings WHERE mahalleId = ? ORDER BY createdAt DESC`,
+    [mahalleId],
+  );
+  return rows.map(mapListing);
+}
+
+export async function listResponsesByMahalle(mahalleId: string): Promise<ListingResponse[]> {
+  const db = await getDb();
+  return db.getAllAsync<ListingResponse>(
+    `SELECT r.* FROM responses r
+     INNER JOIN listings l ON l.id = r.listingId
+     WHERE l.mahalleId = ?
+     ORDER BY r.createdAt ASC`,
+    [mahalleId],
+  );
+}
+
+export async function getListingRow(id: string): Promise<Listing | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<Listing>(`SELECT * FROM listings WHERE id = ?`, [id]);
+  return row ? mapListing(row) : null;
+}

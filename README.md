@@ -118,8 +118,9 @@ Belgeler: [docs/hci-shneiderman.md](docs/hci-shneiderman.md) · [design/DESIGN-S
 ### Altyapı
 
 - Expo Router sekmeleri (Mahalle · İlan ver · İlanlarım)  
-- `expo-sqlite` tabloları: `listings`, `drafts`, `meta`  
-- Firebase stub (config yoksa tamamen lokal demo)  
+- `expo-sqlite` tabloları: `listings`, `drafts`, `responses`, `outbox`, `meta`  
+- İlan durumu Açık → Yanıtlandı → Tamamlandı; outbox + merge senkron (cihazlar arası)  
+- Firebase stub (config yoksa AsyncStorage mahalle snapshot demosu)  
 - EAS `preview` profili → Android App Bundle (AAB)  
 - Inter font + token tabanlı UI bileşenleri (`ui.tsx`)
 
@@ -134,7 +135,7 @@ Belgeler: [docs/hci-shneiderman.md](docs/hci-shneiderman.md) · [design/DESIGN-S
 | 3 | Mahalle | `(tabs)/index` | Liste, arama, filtre, senkron notu |
 | 4 | İlan ver | `(tabs)/ilan-ver` | Form, tür, foto, offline banner |
 | 5 | İlanlarım | `(tabs)/ilanlarim` | Kendi ilanlar, bekleyen taslak, gizlilik notu |
-| 6 | İlan detayı | `ilan/[id]` | Tam içerik, güven ipucu |
+| 6 | İlan detayı | `ilan/[id]` | Yanıtla / kabul, durum, yanıt listesi, canlı sync |
 
 <p align="center">
   <img src="docs/kanit/hafta3-01-acilis.png" width="150" alt="Açılış" />
@@ -396,11 +397,15 @@ Tipler: [`app/src/types.ts`](app/src/types.ts).
 | `id` | TEXT PK | |
 | `type` | TEXT | `need` \| `offer` |
 | `title` / `description` | TEXT | Başlık zorunlu |
-| `status` | TEXT | `open` \| `closed` |
+| `status` | TEXT | `open` \| `responded` \| `completed` (monoton) |
 | `authorId` / `authorName` | TEXT | Demo oturum |
 | `mahalleId` | TEXT | Filtre anahtarı |
 | `imageUri` | TEXT? | Kalıcı yerel dosya URI |
-| `createdAt` | INTEGER | Epoch ms |
+| `createdAt` / `updatedAt` | INTEGER | Epoch ms; çakışmada `updatedAt` |
+
+### `responses` / `outbox`
+
+Yanıtlar (`reply` \| `accept` \| `complete`) ve çevrimdışı işlem kuyruğu. Birleştirme: durum max rank, yanıtlar id birleşimi — ayrıntı [docs/kisit-realtime-sync.md](docs/kisit-realtime-sync.md).
 
 ### `drafts` (offline)
 
@@ -418,7 +423,7 @@ Oturum JSON anahtarı `session_v1`: `uid`, `displayName`, `mahalleId`.
 
 ### Repository API (özet)
 
-`listOpenByMahalle` · `listByAuthor` · `getListingById` · `filterListings` · `publishListing` · `saveDraft` / `getLatestDraft` / `listPendingDrafts` · `flushPendingDrafts` · `closeListing` · `seedIfEmpty`
+`listOpenByMahalle` · `listByAuthor` · `getListingById` · `filterListings` · `publishListing` · `respondToListing` · `completeListing` / `closeListing` · `saveDraft` / `flushPendingDrafts` · `syncMahalle` / `startMahalleRealtime` · `seedIfEmpty`
 
 ---
 
@@ -529,7 +534,7 @@ Otomatik birim test paketi henüz eklenmemiştir (Hafta 5 test planı).
 ## Bilinen sınırlar
 
 - Mesajlaşma ekranı Figma’da var; **uygulamada henüz yok** (çekirdek 2).  
-- Firebase Auth / Firestore **bağlı değil**; demo lokal sqlite.  
+- Cihazlar arası sync: `backend/` HTTP hub veya Firebase (`docs/backend-sync.md`).  
 - Konum servisi kapalı varsayılan; mahalle manuel seçilir.  
 - Play Store canlı yayın yok; iç test AAB bekleniyor.  
 - Windows’ta yerel release bundle kırılgan; EAS tercih edilir.  

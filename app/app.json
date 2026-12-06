@@ -7,12 +7,21 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "scheme": "komsukapisi",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F3F6F2"
+    },
+    "primaryColor": "#1A2E1F",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.hbozcal.komsukapisi",
       "infoPlist": {
         "NSCameraUsageDescription": "İlan fotoğrafı eklemek için kamera kullanılır.",
-        "NSPhotoLibraryUsageDescription": "İlan fotoğrafı seçmek için galeri kullanılır."
+        "NSPhotoLibraryUsageDescription": "İlan fotoğrafı seçmek için galeri kullanılır.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
       }
     },
     "android": {
@@ -24,9 +33,18 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.hbozcal.komsukapisi",
+      "usesCleartextTraffic": true,
       "permissions": [
         "CAMERA",
-        "READ_MEDIA_IMAGES"
+        "INTERNET",
+        "ACCESS_NETWORK_STATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {

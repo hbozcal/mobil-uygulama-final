@@ -1,6 +1,6 @@
 import * as Network from 'expo-network';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { type Href, router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { ListingCard } from '../../src/components/ListingCard';
 import { AppText, PrimaryButton } from '../../src/components/ui';
@@ -11,16 +11,19 @@ import {
   listByAuthor,
   listPendingDrafts,
 } from '../../src/repository/listingsRepo';
+import { startMahalleRealtime, syncMahalle } from '../../src/repository/syncRepo';
 import { colors, radii, spacing } from '../../src/theme';
 import type { Draft, Listing } from '../../src/types';
 
 export default function IlanlarimScreen() {
   const [items, setItems] = useState<Listing[]>([]);
   const [pending, setPending] = useState<Draft[]>([]);
+  const [mahalleId, setMahalleId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const s = await getSession();
     if (s.mahalleId) {
+      setMahalleId(s.mahalleId);
       const net = await Network.getNetworkStateAsync();
       const online = !!net.isConnected && net.isInternetReachable !== false;
       if (online) {
@@ -29,6 +32,7 @@ export default function IlanlarimScreen() {
           displayName: s.displayName,
           mahalleId: s.mahalleId,
         });
+        await syncMahalle(s.mahalleId);
       }
     }
     setItems(await listByAuthor(s.uid));
@@ -40,6 +44,13 @@ export default function IlanlarimScreen() {
       load();
     }, [load]),
   );
+
+  useEffect(() => {
+    if (!mahalleId) return;
+    return startMahalleRealtime(mahalleId, () => {
+      load();
+    });
+  }, [mahalleId, load]);
 
   async function onClose(id: string) {
     const s = await getSession();
@@ -89,8 +100,11 @@ export default function IlanlarimScreen() {
         }
         renderItem={({ item }) => (
           <View>
-            <ListingCard item={item} />
-            {item.status === 'open' && (
+            <ListingCard
+              item={item}
+              onPress={() => router.push(`/ilan/${item.id}` as Href)}
+            />
+            {item.status !== 'completed' && (
               <View style={{ marginBottom: spacing.md, marginTop: -2 }}>
                 <PrimaryButton
                   label="Tamamlandı olarak işaretle"

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { getDb } from '../lib/db';
 import { getSession } from '../lib/session';
 import { flushPendingDrafts, seedIfEmpty } from '../repository/listingsRepo';
+import { flushOutbox, syncMahalle } from '../repository/syncRepo';
 import type { Session } from '../types';
 
 export function useAppBootstrap() {
@@ -25,6 +26,8 @@ export function useAppBootstrap() {
               displayName: s.displayName,
               mahalleId: s.mahalleId,
             });
+            await flushOutbox();
+            await syncMahalle(s.mahalleId);
           }
           await seedIfEmpty(s.mahalleId);
         }
