@@ -15,53 +15,71 @@ if (!fs.existsSync(appGradle)) {
 }
 
 let text = fs.readFileSync(appGradle, 'utf8');
-if (text.includes('keystorePropertiesFile')) {
+if (text.includes('KOMSU_RELEASE_SIGNING')) {
   console.log('signing zaten uygulanmış');
   process.exit(0);
 }
 
-const inject = `
-def keystorePropertiesFile = rootProject.file("keystore.properties")
-def keystoreProperties = new Properties()
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
-}
-`;
-
-text = text.replace(
-  /def jscFlavor = [^\n]+\n/,
-  (m) => `${m}${inject}\n`,
-);
-
-if (!text.includes('signingConfigs {')) {
-  console.error('signingConfigs bloğu bulunamadı');
+const propsPath = path.join(__dirname, '..', 'android', 'keystore.properties');
+if (!fs.existsSync(propsPath)) {
+  console.error('android/keystore.properties yok');
   process.exit(1);
 }
 
-text = text.replace(
-  /signingConfigs \{\s*debug \{[\s\S]*?\}\s*\}/,
-  `signingConfigs {
-        debug {
-            storeFile file('debug.keystore')
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
-        }
-        release {
-            if (keystorePropertiesFile.exists()) {
-                keyAlias keystoreProperties['keyAlias']
-                keyPassword keystoreProperties['keyPassword']
-                storeFile file(keystoreProperties['storeFile'])
-                storePassword keystoreProperties['storePassword']
-            }
-        }
-    }`,
+const props = Object.fromEntries(
+  fs
+    .readFileSync(propsPath, 'utf8')
+    .split(/\r?\n/)
+    .filter((l) => l.includes('='))
+    .map((l) => {
+      const i = l.indexOf('=');
+      return [l.slice(0, i).trim(), l.slice(i + 1).trim()];
+    }),
 );
 
+for (const k of ['storeFile', 'storePassword', 'keyAlias', 'keyPassword']) {
+  if (!props[k]) {
+    console.error(`keystore.properties eksik: ${k}`);
+    process.exit(1);
+  }
+}
+
+// Gradle string escape
+const esc = (s) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+const marker = '// KOMSU_RELEASE_SIGNING';
+const releaseBlock = `
+        release {
+            ${marker}
+            storeFile file('${esc(props.storeFile)}')
+            storePassword '${esc(props.storePassword)}'
+            keyAlias '${esc(props.keyAlias)}'
+            keyPassword '${esc(props.keyPassword)}'
+        }`;
+
+if (!/signingConfigs\s*\{/.test(text)) {
+  console.error('signingConfigs bloğu yok');
+  process.exit(1);
+}
+
+// debug bloğundan sonra release ekle
+if (!/signingConfigs\s*\{[\s\S]*release\s*\{/.test(text)) {
+  text = text.replace(
+    /(signingConfigs\s*\{[\s\S]*?debug\s*\{[\s\S]*?\n\s*\})/,
+    `$1${releaseBlock}`,
+  );
+}
+
+// release buildType debug imzasını bırakmasın
 text = text.replace(
-  /release \{[\s\S]*?signingConfig signingConfigs\.debug/,
-  (m) => m.replace('signingConfigs.debug', 'signingConfigs.release'),
+  /(buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?)signingConfig\s+signingConfigs\.debug/,
+  '$1signingConfig signingConfigs.release',
 );
+
+if (!text.includes('signingConfigs.release') && !text.includes(marker)) {
+  console.error('release signing enjekte edilemedi');
+  process.exit(1);
+}
 
 fs.writeFileSync(appGradle, text);
 console.log('release signing uygulandı');
