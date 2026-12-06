@@ -22,6 +22,7 @@ module.exports = {
       usesCleartextTraffic: !isProd,
     },
     extra: {
+      apiUrl: process.env.EXPO_PUBLIC_API_URL || '',
       syncUrl: process.env.EXPO_PUBLIC_SYNC_URL || '',
       firebaseApiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || '',
       firebaseAuthDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || '',

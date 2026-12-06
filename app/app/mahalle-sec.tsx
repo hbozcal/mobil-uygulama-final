@@ -1,12 +1,31 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '../src/components/ui';
-import { NEIGHBORHOODS } from '../src/data/neighborhoods';
+import { loadNeighborhoodsWithFallback } from '../src/lib/neighborhoods';
 import { updateSession } from '../src/lib/session';
 import { seedIfEmpty } from '../src/repository/listingsRepo';
 import { colors, elevation, radii, spacing, touch } from '../src/theme';
+import type { Neighborhood } from '../src/types';
 
 export default function MahalleSecScreen() {
+  const [neighborhoods, setNeighborhoods] = useState<Neighborhood[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const list = await loadNeighborhoodsWithFallback();
+      if (alive) {
+        setNeighborhoods(list);
+        setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   async function choose(id: string) {
     await updateSession({ mahalleId: id });
     await seedIfEmpty(id);
@@ -18,7 +37,10 @@ export default function MahalleSecScreen() {
       <AppText variant="caption" style={styles.lead}>
         Konum kapalı varsayılan. Mahalleni seç; ilanlar yalnız buraya düşer.
       </AppText>
-      {NEIGHBORHOODS.map((n) => (
+      {loading ? (
+        <ActivityIndicator color={colors.ink} style={{ marginTop: spacing.lg }} />
+      ) : null}
+      {neighborhoods.map((n) => (
         <Pressable
           key={n.id}
           style={({ pressed }) => [styles.row, pressed && { opacity: 0.9 }]}

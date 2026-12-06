@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 
 type Extra = {
+  apiUrl?: string;
   syncUrl?: string;
   firebaseApiKey?: string;
   firebaseAuthDomain?: string;
@@ -16,9 +17,11 @@ function extra(): Extra {
 
 /** Paylaşımlı HTTP sync hub (backend/). Örn. http://192.168.1.10:8787 */
 export function getSyncUrl(): string | null {
-  const fromEnv = process.env.EXPO_PUBLIC_SYNC_URL?.trim();
-  const fromExtra = extra().syncUrl?.trim();
-  const url = fromEnv || fromExtra || '';
+  const fromSyncEnv = process.env.EXPO_PUBLIC_SYNC_URL?.trim();
+  const fromApiEnv = process.env.EXPO_PUBLIC_API_URL?.trim();
+  const e = extra();
+  const url =
+    fromSyncEnv || e.syncUrl?.trim() || fromApiEnv || e.apiUrl?.trim() || '';
   if (!url) return null;
   return url.replace(/\/$/, '');
 }

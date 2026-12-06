@@ -14,6 +14,8 @@ import {
   upsertListing,
   upsertResponse,
 } from './listingsStore';
+import * as listingsApi from '../services/listingsApi';
+import * as responsesApi from '../services/responsesApi';
 import { enqueueOutbox, isOnline, syncMahalle } from './syncRepo';
 
 function newId(prefix: string) {
@@ -142,6 +144,21 @@ export async function publishListing(input: {
   await upsertListing(item);
   await enqueueOutbox('upsert_listing', item);
   if (await isOnline()) {
+    try {
+      await listingsApi.create(item.mahalleId, {
+        id: item.id,
+        type: item.type,
+        title: item.title,
+        description: item.description,
+        authorId: item.authorId,
+        authorName: item.authorName,
+        imageUri: item.imageUri,
+        createdAt: item.createdAt,
+        updatedAt: item.updatedAt,
+      });
+    } catch {
+      // sqlite kaynak; sonraki syncMahalle düzeltir
+    }
     await syncMahalle(item.mahalleId);
   }
   return item;
@@ -217,6 +234,19 @@ export async function respondToListing(input: {
 
   const online = await isOnline();
   if (online) {
+    try {
+      await responsesApi.create(listing.id, {
+        id: response.id,
+        fromUserId: response.fromUserId,
+        fromUserName: response.fromUserName,
+        message: response.message,
+        kind: response.kind,
+        createdAt: response.createdAt,
+        updatedAt: response.updatedAt,
+      });
+    } catch {
+      // outbox + snapshot senkronu
+    }
     await syncMahalle(listing.mahalleId);
   }
 
@@ -261,6 +291,11 @@ async function setStatus(
   await upsertListing(updated);
   await enqueueOutbox('set_status', { listingId, status: next });
   if (await isOnline()) {
+    try {
+      await listingsApi.patchStatus(listingId, { status: next, actorId });
+    } catch {
+      // outbox + snapshot senkronu
+    }
     await syncMahalle(updated.mahalleId);
   }
   return updated;

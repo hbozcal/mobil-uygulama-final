@@ -65,4 +65,20 @@ function mergeSnapshots(a, b) {
   };
 }
 
-module.exports = { mergeSnapshots, normalizeStatus, mergeStatus };
+function mergeResponse(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  const aUp = a.updatedAt ?? a.createdAt ?? 0;
+  const bUp = b.updatedAt ?? b.createdAt ?? 0;
+  return aUp >= bUp ? a : b;
+}
+
+module.exports = {
+  mergeSnapshots,
+  normalizeStatus,
+  mergeStatus,
+  mergeListing,
+  mergeResponse,
+  mergeListings,
+  mergeResponses,
+};

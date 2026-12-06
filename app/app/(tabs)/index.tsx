@@ -12,6 +12,7 @@ import {
 import { ListingCard } from '../../src/components/ListingCard';
 import { AppText, FilterChip } from '../../src/components/ui';
 import { NEIGHBORHOODS } from '../../src/data/neighborhoods';
+import { getApiBaseUrl } from '../../src/services/apiConfig';
 import { getSession } from '../../src/lib/session';
 import {
   filterListings,
@@ -61,6 +62,14 @@ export default function MahalleScreen() {
       notes.push(`${pending} işlem gönderilmeyi bekliyor`);
     }
     notes.push(getActiveSyncLabel());
+    const apiHost = (() => {
+      try {
+        return new URL(getApiBaseUrl()).host;
+      } catch {
+        return getApiBaseUrl();
+      }
+    })();
+    notes.push(online ? `API: çevrimiçi (${apiHost})` : 'API: çevrimdışı');
     setSyncNote(notes.join(' · '));
 
     await seedIfEmpty(s.mahalleId);

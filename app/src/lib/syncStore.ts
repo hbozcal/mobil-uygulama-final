@@ -13,6 +13,7 @@ import {
   getFirestoreDb,
   isFirebaseConfigured,
 } from './firebase';
+import { getSnapshot, putSnapshot } from '../services/snapshotApi';
 import { getSyncBackendKind, getSyncUrl } from './syncConfig';
 import type { Listing, ListingResponse, MahalleSnapshot } from '../types';
 import { normalizeStatus } from './status';
@@ -96,24 +97,33 @@ async function pushLocal(snap: MahalleSnapshot): Promise<void> {
 async function pullHttp(mahalleId: string): Promise<MahalleSnapshot | null> {
   const base = getSyncUrl();
   if (!base) return null;
-  const res = await fetch(`${base}/mahalle/${encodeURIComponent(mahalleId)}`);
-  if (!res.ok) throw new Error(`Sync pull HTTP ${res.status}`);
-  const data = await res.json();
-  if (!data || !data.mahalleId) return null;
-  return data as MahalleSnapshot;
+  try {
+    const data = await getSnapshot(mahalleId);
+    if (!data?.mahalleId) return null;
+    return data;
+  } catch {
+    const res = await fetch(`${base}/mahalle/${encodeURIComponent(mahalleId)}`);
+    if (!res.ok) throw new Error(`Sync pull HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data || !data.mahalleId) return null;
+    return data as MahalleSnapshot;
+  }
 }
 
 async function pushHttp(snap: MahalleSnapshot): Promise<MahalleSnapshot> {
   const base = getSyncUrl();
   if (!base) return snap;
-  const res = await fetch(`${base}/mahalle/${encodeURIComponent(snap.mahalleId)}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(snap),
-  });
-  if (!res.ok) throw new Error(`Sync push HTTP ${res.status}`);
-  const merged = (await res.json()) as MahalleSnapshot;
-  return merged;
+  try {
+    return await putSnapshot(snap.mahalleId, snap);
+  } catch {
+    const res = await fetch(`${base}/mahalle/${encodeURIComponent(snap.mahalleId)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(snap),
+    });
+    if (!res.ok) throw new Error(`Sync push HTTP ${res.status}`);
+    return (await res.json()) as MahalleSnapshot;
+  }
 }
 
 function subscribeHttpPoll(

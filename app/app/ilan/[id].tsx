@@ -174,7 +174,7 @@ export default function IlanDetayScreen() {
         ) : null}
         {!!syncLabel && (
           <AppText variant="caption" style={{ marginBottom: spacing.md, color: colors.mutedSoft }}>
-            Sync: {syncLabel}
+            Senkron: {syncLabel}
           </AppText>
         )}
         {!!item.description && (
