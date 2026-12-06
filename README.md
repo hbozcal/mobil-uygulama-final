@@ -495,6 +495,8 @@ Otomatik birim test paketi henüz eklenmemiştir (Hafta 5 test planı).
 
 | Belge | İçerik |
 | --- | --- |
+| [docs/Hafta-1-2-3-Birlesik-Rapor.pdf](docs/Hafta-1-2-3-Birlesik-Rapor.pdf) | **Hocaya tek dosya:** Hafta 1–3 birleşik PDF (kapak + 3 rapor) |
+| [docs/hafta-1-2-3-birlesik-rapor.md](docs/hafta-1-2-3-birlesik-rapor.md) | Birleşik rapor özeti (markdown) |
 | [docs/hafta-1-rapor.md](docs/hafta-1-rapor.md) · [PDF](docs/Hafta-1-Rapor.pdf) | Problem, persona, fikir tablosu, kısıt planı |
 | [docs/hafta-2-rapor.md](docs/hafta-2-rapor.md) · [PDF](docs/Hafta-2-Rapor.pdf) | Wireframe, mimari, rakip, açılış |
 | [docs/hafta-3-rapor.md](docs/hafta-3-rapor.md) · [PDF](docs/Hafta-3-Rapor.pdf) | Çekirdek + kısıt + dil tercihi + Play/imza |

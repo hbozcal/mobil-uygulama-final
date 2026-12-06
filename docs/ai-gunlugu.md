@@ -21,3 +21,4 @@ Eski satırlar silinmez.
 | 3 | Play/AAB | EAS cloud AAB | Oturum yok, build başlatılamadı | Yerel keystore + `gradlew bundleRelease`; fingerprint notu | EAS login bu PC’de yoktu |
 | 3 | Kanıt görselleri | Cihaz SS zorunlu | Emulator/adb yok | Playwright ile akış kanıt PNG seti (`docs/kanit/`) | Rapor 3 görsel kanıtı |
 | 3 | Dil tercihi / Rapor 3 | Kotlin vs TS gerekçesi yaz | “Hepsi olur” genellemesi | TypeScript+Expo gerekçesini rapora + README’ye sabitledim; PDF ürettim | Hocanın dil tercihi maddesi |
+| 3 | Birleşik PDF | Hafta 1–3 tek dosya | Ayrı PDF’leri elle birleştir demek | Kapak + pypdf birleştirme scripti; `Hafta-1-2-3-Birlesik-Rapor.pdf` | Hocaya tek teslim paketi |
