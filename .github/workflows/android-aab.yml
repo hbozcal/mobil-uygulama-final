@@ -6,7 +6,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: app
@@ -16,7 +16,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
           cache-dependency-path: app/package-lock.json
 
@@ -27,6 +27,8 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 platforms;android-35 build-tools;36.0.0 build-tools;35.0.0 ndk;27.1.12297006 cmake;3.22.1
 
       - name: Install deps
         run: npm ci
@@ -46,14 +48,12 @@ jobs:
             exit 1
           fi
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/upload.keystore
-          cat > android/keystore.properties <<EOF
-          storePassword=${ANDROID_STORE_PASSWORD}
-          keyPassword=${ANDROID_KEY_PASSWORD}
-          keyAlias=${ANDROID_KEY_ALIAS}
-          storeFile=$(pwd)/android/upload.keystore
-          EOF
-          # properties satır başı boşluklarını temizle
-          sed -i 's/^[[:space:]]*//' android/keystore.properties
+          {
+            echo "storePassword=${ANDROID_STORE_PASSWORD}"
+            echo "keyPassword=${ANDROID_KEY_PASSWORD}"
+            echo "keyAlias=${ANDROID_KEY_ALIAS}"
+            echo "storeFile=$(pwd)/android/upload.keystore"
+          } > android/keystore.properties
           node scripts/apply-release-signing.mjs
 
       - name: Bundle release AAB
