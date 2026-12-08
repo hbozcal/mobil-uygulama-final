@@ -28,6 +28,7 @@ Run lint and typecheck before declaring any task done.
 - Use **Expo Router** for all navigation. Routes live in `app/` (this project) — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code in `src/` (components, hooks, lib, repository).
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - Docs: https://docs.expo.dev/router/introduction.md
+- İlan derin bağlantısı: `komsukapisi://ilan/{id}` (`app.json` şeması). Web yer tutucu: `https://komsukapisi.app/ilan/{id}`. Ayrıntı: `src/lib/listingLink.ts`
 
 ## Building with EAS
 

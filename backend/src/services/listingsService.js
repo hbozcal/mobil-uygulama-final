@@ -8,23 +8,72 @@ const {
 } = require('../store');
 const { notifyMahalle } = require('./syncService');
 
-function listByMahalle(mahalleId, statusFilter) {
-  const snap = getMahalleSnap(mahalleId) || emptySnap(mahalleId);
-  let items = (snap.listings || []).map((l) => ({
-    ...l,
-    status: normalizeStatus(l.status),
-  }));
+function isVisibleInFeed(status) {
+  return normalizeStatus(status) !== 'withdrawn';
+}
 
-  if (!statusFilter) return items;
+function parseBoundedInt(value, fallback, max) {
+  const n = Number.parseInt(String(value ?? ''), 10);
+  if (Number.isNaN(n) || n < 0) return fallback;
+  return Math.min(n, max);
+}
+
+function matchesSearch(listing, q) {
+  if (!q) return true;
+  const needle = String(q).toLowerCase();
+  const fields = [listing.title, listing.description, listing.authorName];
+  return fields.some((f) => f && String(f).toLowerCase().includes(needle));
+}
+
+function applyStatusFilter(items, statusFilter) {
+  if (!statusFilter) {
+    return items.filter((l) => isVisibleInFeed(l.status));
+  }
 
   const filter = String(statusFilter).toLowerCase();
+  if (filter === 'withdrawn') {
+    return items.filter((l) => l.status === 'withdrawn');
+  }
   if (filter === 'active') {
     return items.filter((l) => l.status === 'open' || l.status === 'responded');
   }
   if (filter === 'open' || filter === 'responded' || filter === 'completed') {
     return items.filter((l) => l.status === filter);
   }
-  return items;
+  return items.filter((l) => isVisibleInFeed(l.status));
+}
+
+/**
+ * @param {string} mahalleId
+ * @param {{ status?: string, type?: string, q?: string, limit?: number, offset?: number }} opts
+ */
+function listByMahalle(mahalleId, opts = {}) {
+  const limit = parseBoundedInt(opts.limit, 20, 50);
+  const offset = parseBoundedInt(opts.offset, 0, Number.MAX_SAFE_INTEGER);
+
+  const snap = getMahalleSnap(mahalleId) || emptySnap(mahalleId);
+  let items = (snap.listings || []).map((l) => ({
+    ...l,
+    status: normalizeStatus(l.status),
+  }));
+
+  items = applyStatusFilter(items, opts.status);
+
+  const typeFilter = opts.type ? String(opts.type).toLowerCase() : '';
+  if (typeFilter === 'need' || typeFilter === 'offer') {
+    items = items.filter((l) => l.type === typeFilter);
+  }
+
+  if (opts.q) {
+    items = items.filter((l) => matchesSearch(l, opts.q));
+  }
+
+  items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+  const total = items.length;
+  const page = items.slice(offset, offset + limit);
+
+  return { items: page, total, limit, offset };
 }
 
 function getListing(listingId) {
@@ -33,11 +82,37 @@ function getListing(listingId) {
   return { ...found.listing, status: normalizeStatus(found.listing.status) };
 }
 
-function createListing(mahalleId, body) {
-  const { id: clientId, type, title, description, authorId, authorName, imageUri } = body;
-  if (!type || !title || !description || !authorId || !authorName) {
-    throw new Error('type, title, description, authorId, authorName gerekli');
+function assertOwner(listing, session) {
+  if (!session?.uid) {
+    throw Object.assign(new Error('Oturum gerekli'), { httpStatus: 400 });
   }
+  if (listing.authorId !== session.uid) {
+    throw Object.assign(new Error('Yalnızca ilan sahibi bu işlemi yapabilir.'), {
+      httpStatus: 403,
+    });
+  }
+}
+
+function assertEditableStatus(status) {
+  const s = normalizeStatus(status);
+  if (s === 'completed') {
+    throw Object.assign(new Error('Tamamlanmış ilan düzenlenemez.'), { httpStatus: 400 });
+  }
+  if (s === 'withdrawn') {
+    throw Object.assign(new Error('Geri çekilmiş ilan düzenlenemez.'), { httpStatus: 400 });
+  }
+}
+
+function createListing(mahalleId, body, session) {
+  const { id: clientId, type, title, description, imageUri } = body;
+  if (!type || !title || !description) {
+    throw new Error('type, title, description gerekli');
+  }
+  if (!session?.uid) {
+    throw new Error('Oturum gerekli');
+  }
+  const authorId = session.uid;
+  const authorName = session.displayName?.trim() || 'Komşu';
   if (type !== 'need' && type !== 'offer') {
     throw new Error('type need veya offer olmalı');
   }
@@ -65,19 +140,32 @@ function createListing(mahalleId, body) {
   return listing;
 }
 
-function patchListingStatus(listingId, { status, actorId }) {
-  if (!status || !actorId) {
-    throw new Error('status ve actorId gerekli');
+function patchListingStatus(listingId, { status }, session) {
+  if (!status) {
+    throw new Error('status gerekli');
   }
+  if (!session?.uid) {
+    throw new Error('Oturum gerekli');
+  }
+  const actorId = session.uid;
   const to = normalizeStatus(status);
+  if (to === 'withdrawn') {
+    throw Object.assign(new Error('Geri çekmek için DELETE kullanın.'), { httpStatus: 400 });
+  }
   const found = findListingById(listingId);
   if (!found) return null;
 
   const current = normalizeStatus(found.listing.status);
+  if (current === 'withdrawn') {
+    throw Object.assign(new Error('Geri çekilmiş ilan için durum güncellenemez.'), {
+      httpStatus: 400,
+    });
+  }
+
   const next = mergeStatus(current, to);
 
   if (to === 'completed' && found.listing.authorId !== actorId) {
-    throw new Error('Yalnızca ilan sahibi tamamlayabilir.');
+    throw Object.assign(new Error('Yalnızca ilan sahibi tamamlayabilir.'), { httpStatus: 403 });
   }
 
   if (next === current) {
@@ -95,9 +183,98 @@ function patchListingStatus(listingId, { status, actorId }) {
   return updated;
 }
 
+function patchListingFields(listingId, body, session) {
+  const found = findListingById(listingId);
+  if (!found) return null;
+
+  assertOwner(found.listing, session);
+  assertEditableStatus(found.listing.status);
+
+  const { title, description, imageUri, type } = body;
+  if (type !== undefined && type !== 'need' && type !== 'offer') {
+    throw Object.assign(new Error('type need veya offer olmalı'), { httpStatus: 400 });
+  }
+  if (
+    title === undefined &&
+    description === undefined &&
+    imageUri === undefined &&
+    type === undefined
+  ) {
+    throw Object.assign(new Error('Düzenlenecek alan gerekli'), { httpStatus: 400 });
+  }
+
+  const now = Date.now();
+  const updated = { ...found.listing, updatedAt: now };
+  if (title !== undefined) updated.title = String(title).trim();
+  if (description !== undefined) updated.description = String(description).trim();
+  if (imageUri !== undefined) updated.imageUri = imageUri ?? null;
+  if (type !== undefined) updated.type = type;
+
+  updateMahalle(found.mahalleId, (snap) => {
+    snap.listings = snap.listings.map((l) => (l.id === listingId ? updated : l));
+    return snap;
+  });
+  notifyMahalle(found.mahalleId);
+  return { ...updated, status: normalizeStatus(updated.status) };
+}
+
+/**
+ * PATCH gövdesi: yalnızca `status` (Faz 1) veya sahip tarafından alan güncellemesi (Faz 2).
+ */
+function patchListing(listingId, body, session) {
+  const payload = body || {};
+  const hasStatus = payload.status !== undefined;
+  const hasFields =
+    payload.title !== undefined ||
+    payload.description !== undefined ||
+    payload.imageUri !== undefined ||
+    payload.type !== undefined;
+
+  if (!hasStatus && !hasFields) {
+    throw Object.assign(new Error('status veya düzenlenecek alan gerekli'), { httpStatus: 400 });
+  }
+
+  if (hasFields && hasStatus) {
+    const edited = patchListingFields(listingId, payload, session);
+    if (!edited) return null;
+    return patchListingStatus(listingId, { status: payload.status }, session);
+  }
+
+  if (hasFields) {
+    return patchListingFields(listingId, payload, session);
+  }
+
+  return patchListingStatus(listingId, payload, session);
+}
+
+/** Soft-delete: status `withdrawn` — snapshot'ta kalır, açık listelerde görünmez. */
+function withdrawListing(listingId, session) {
+  const found = findListingById(listingId);
+  if (!found) return null;
+
+  assertOwner(found.listing, session);
+
+  const current = normalizeStatus(found.listing.status);
+  if (current === 'withdrawn') {
+    return { ...found.listing, status: 'withdrawn' };
+  }
+
+  const now = Date.now();
+  const updated = { ...found.listing, status: 'withdrawn', updatedAt: now };
+
+  updateMahalle(found.mahalleId, (snap) => {
+    snap.listings = snap.listings.map((l) => (l.id === listingId ? updated : l));
+    return snap;
+  });
+  notifyMahalle(found.mahalleId);
+  return { ...updated, status: 'withdrawn' };
+}
+
 module.exports = {
   listByMahalle,
   getListing,
   createListing,
   patchListingStatus,
+  patchListing,
+  withdrawListing,
 };

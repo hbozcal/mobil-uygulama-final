@@ -47,11 +47,17 @@ export default function RootLayout() {
       >
         <Stack.Screen name="index" options={{ headerShown: false, animation: 'fade' }} />
         <Stack.Screen
+          name="profil-ad"
+          options={{ title: 'Görünen ad', headerShown: false, animation: 'fade' }}
+        />
+        <Stack.Screen
           name="mahalle-sec"
           options={{ title: 'Mahalle seç', animation: 'slide_from_bottom' }}
         />
+        <Stack.Screen name="ilerleme" options={{ title: 'İlerleyiş' }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: 'fade' }} />
         <Stack.Screen name="ilan/[id]" options={{ title: 'İlan' }} />
+        <Stack.Screen name="ilan/[id]/duzenle" options={{ title: 'İlanı düzenle' }} />
       </Stack>
     </>
   );

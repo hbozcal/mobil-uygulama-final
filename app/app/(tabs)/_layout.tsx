@@ -1,20 +1,39 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Redirect, Tabs } from 'expo-router';
+import type { ComponentProps } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppBootstrap } from '../../src/hooks/useAppBootstrap';
-import { colors, touch } from '../../src/theme';
+import { colors, elevation, radii, touch } from '../../src/theme';
 
 /**
- * Tab bar: Figma 01–06 active top indicator + 21st Mobile Navigation Tabs
- * (border-b-2 active state). Material 3: min 48dp touch.
+ * Footer / tab bar — 21st Bottom Menu (icon + label) + Origin UI icon tabs.
+ * Mahalle · İlan ver · İlanlarım
  */
-function TabLabel({ label, focused }: { label: string; focused: boolean }) {
+type TabIconName = ComponentProps<typeof Ionicons>['name'];
+
+function TabItem({
+  label,
+  focused,
+  icon,
+  iconFocused,
+}: {
+  label: string;
+  focused: boolean;
+  icon: TabIconName;
+  iconFocused: TabIconName;
+}) {
+  const tint = focused ? colors.ink : colors.mutedSoft;
   return (
     <View style={styles.tabItem}>
-      <View style={[styles.indicator, focused && styles.indicatorOn]} />
+      <View style={[styles.iconWell, focused && styles.iconWellOn]}>
+        <Ionicons name={focused ? iconFocused : icon} size={22} color={tint} />
+      </View>
       <Text
-        style={[styles.tabText, { color: focused ? colors.ink : colors.mutedSoft }]}
+        style={[styles.tabText, { color: tint }]}
         accessibilityElementsHidden
         importantForAccessibility="no"
+        numberOfLines={1}
       >
         {label}
       </Text>
@@ -24,6 +43,7 @@ function TabLabel({ label, focused }: { label: string; focused: boolean }) {
 
 export default function TabsLayout() {
   const { ready, session, error } = useAppBootstrap();
+  const insets = useSafeAreaInsets();
 
   if (error) {
     return (
@@ -45,6 +65,8 @@ export default function TabsLayout() {
     return <Redirect href="/mahalle-sec" />;
   }
 
+  const tabBarHeight = 64 + Math.max(insets.bottom, 8);
+
   return (
     <Tabs
       screenOptions={{
@@ -55,9 +77,11 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: colors.white,
           borderTopColor: colors.line,
-          borderTopWidth: 1,
-          height: 72,
-          paddingTop: 0,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          height: tabBarHeight,
+          paddingTop: 6,
+          paddingBottom: Math.max(insets.bottom, 8),
+          ...elevation.card,
         },
         tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.mutedSoft,
@@ -70,7 +94,14 @@ export default function TabsLayout() {
         options={{
           title: 'KomşuKapısı',
           tabBarAccessibilityLabel: 'Mahalle',
-          tabBarLabel: ({ focused }) => <TabLabel label="Mahalle" focused={focused} />,
+          tabBarLabel: ({ focused }) => (
+            <TabItem
+              label="Mahalle"
+              focused={focused}
+              icon="home-outline"
+              iconFocused="home"
+            />
+          ),
         }}
       />
       <Tabs.Screen
@@ -78,7 +109,14 @@ export default function TabsLayout() {
         options={{
           title: 'İlan ver',
           tabBarAccessibilityLabel: 'İlan ver',
-          tabBarLabel: ({ focused }) => <TabLabel label="İlan ver" focused={focused} />,
+          tabBarLabel: ({ focused }) => (
+            <TabItem
+              label="İlan ver"
+              focused={focused}
+              icon="add-circle-outline"
+              iconFocused="add-circle"
+            />
+          ),
         }}
       />
       <Tabs.Screen
@@ -86,7 +124,14 @@ export default function TabsLayout() {
         options={{
           title: 'İlanlarım',
           tabBarAccessibilityLabel: 'İlanlarım',
-          tabBarLabel: ({ focused }) => <TabLabel label="İlanlarım" focused={focused} />,
+          tabBarLabel: ({ focused }) => (
+            <TabItem
+              label="İlanlarım"
+              focused={focused}
+              icon="person-outline"
+              iconFocused="person"
+            />
+          ),
         }}
       />
     </Tabs>
@@ -102,22 +147,24 @@ const styles = StyleSheet.create({
   },
   tabItem: {
     alignItems: 'center',
-    justifyContent: 'flex-start',
+    justifyContent: 'center',
     minHeight: touch.min,
-    minWidth: 64,
-    paddingTop: 4,
+    minWidth: 72,
+    gap: 2,
   },
-  indicator: {
-    width: 44,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: 'transparent',
-    marginBottom: 10,
+  iconWell: {
+    width: 40,
+    height: 28,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  indicatorOn: { backgroundColor: colors.ink },
+  iconWellOn: {
+    backgroundColor: colors.soft,
+  },
   tabText: {
     fontFamily: 'Inter_600SemiBold',
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 11,
+    lineHeight: 14,
   },
 });

@@ -13,7 +13,9 @@ import {
   getFirestoreDb,
   isFirebaseConfigured,
 } from './firebase';
+import { buildAuthHeaders } from '../services/apiClient';
 import { getSnapshot, putSnapshot } from '../services/snapshotApi';
+import { openMahalleSse } from './mahalleSse';
 import { getSyncBackendKind, getSyncUrl } from './syncConfig';
 import type { Listing, ListingResponse, MahalleSnapshot } from '../types';
 import { normalizeStatus } from './status';
@@ -63,7 +65,7 @@ export function subscribeMahalleSnapshot(
     return subscribeFirestore(mahalleId, onSnap, onError);
   }
   if (kind === 'http') {
-    return subscribeHttpPoll(mahalleId, onSnap, onError);
+    return subscribeHttp(mahalleId, onSnap, onError);
   }
   // Lokal: değişiklik yok; boş stop
   return () => {};
@@ -71,9 +73,9 @@ export function subscribeMahalleSnapshot(
 
 export function getActiveSyncLabel(): string {
   const kind = getSyncBackendKind();
-  if (kind === 'firebase') return 'Firestore (cihazlar arası)';
-  if (kind === 'http') return `Sync hub (${getSyncUrl()})`;
-  return 'Lokal demo (tek cihaz)';
+  if (kind === 'firebase') return 'Cihazlar arası senkron';
+  if (kind === 'http') return 'Mahalle senkronu';
+  return 'Bu cihazda';
 }
 
 // ─── AsyncStorage ─────────────────────────────────────────────
@@ -102,7 +104,10 @@ async function pullHttp(mahalleId: string): Promise<MahalleSnapshot | null> {
     if (!data?.mahalleId) return null;
     return data;
   } catch {
-    const res = await fetch(`${base}/mahalle/${encodeURIComponent(mahalleId)}`);
+    const auth = await buildAuthHeaders();
+    const res = await fetch(`${base}/mahalle/${encodeURIComponent(mahalleId)}`, {
+      headers: { Accept: 'application/json', ...auth },
+    });
     if (!res.ok) throw new Error(`Sync pull HTTP ${res.status}`);
     const data = await res.json();
     if (!data || !data.mahalleId) return null;
@@ -116,14 +121,71 @@ async function pushHttp(snap: MahalleSnapshot): Promise<MahalleSnapshot> {
   try {
     return await putSnapshot(snap.mahalleId, snap);
   } catch {
+    const auth = await buildAuthHeaders();
     const res = await fetch(`${base}/mahalle/${encodeURIComponent(snap.mahalleId)}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...auth },
       body: JSON.stringify(snap),
     });
     if (!res.ok) throw new Error(`Sync push HTTP ${res.status}`);
     return (await res.json()) as MahalleSnapshot;
   }
+}
+
+function mahalleEventStreamUrls(mahalleId: string): string[] {
+  const base = getSyncUrl();
+  if (!base) return [];
+  const id = encodeURIComponent(mahalleId);
+  return [`${base}/v1/mahalle/${id}/events`, `${base}/mahalle/${id}/events`];
+}
+
+/** SSE; bağlantı kurulamazsa 2.5s poll’a düşer. SSE aktifken poll kapalı. */
+function subscribeHttp(
+  mahalleId: string,
+  onSnap: (snap: MahalleSnapshot) => void,
+  onError?: (e: unknown) => void,
+): () => void {
+  let stopped = false;
+  let sseActive = false;
+  let stopPoll: (() => void) | null = null;
+
+  const endPoll = () => {
+    stopPoll?.();
+    stopPoll = null;
+  };
+
+  const beginPoll = () => {
+    if (stopped || sseActive || stopPoll) return;
+    stopPoll = subscribeHttpPoll(mahalleId, onSnap, onError);
+  };
+
+  const urls = mahalleEventStreamUrls(mahalleId);
+  let sse = openMahalleSse(urls, {
+    onSnapshot: onSnap,
+    onOpen: () => {
+      sseActive = true;
+      endPoll();
+    },
+    onFail: (e) => {
+      onError?.(e);
+      if (!stopped) beginPoll();
+    },
+  });
+
+  const connectTimeout = setTimeout(() => {
+    if (!stopped && !sseActive) {
+      sse.close();
+      sse = { close: () => {} };
+      beginPoll();
+    }
+  }, 6000);
+
+  return () => {
+    stopped = true;
+    clearTimeout(connectTimeout);
+    sse.close();
+    endPoll();
+  };
 }
 
 function subscribeHttpPoll(

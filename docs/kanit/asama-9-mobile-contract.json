@@ -1,0 +1,66 @@
+{
+  "generatedAt": "2026-12-08T19:50:31.938Z",
+  "apiBase": "http://127.0.0.1:59757",
+  "serverMode": "ephemeral",
+  "mahalleId": "yesiltepe",
+  "sessionUid": "u_mxf46ahe_50n3n",
+  "listingId": "lst_client_mxf46age",
+  "summaryPath": "C:\\Users\\bozca\\Desktop\\mobil-uygulama-final\\docs\\kanit\\asama-9-mobile-contract.json",
+  "passCount": 13,
+  "failCount": 0,
+  "ok": true,
+  "checks": [
+    {
+      "ok": true,
+      "label": "POST /v1/session → uid"
+    },
+    {
+      "ok": true,
+      "label": "PATCH /v1/session/:uid"
+    },
+    {
+      "ok": true,
+      "label": "GET /v1/neighborhoods"
+    },
+    {
+      "ok": true,
+      "label": "POST listing şekli (id,type,title,status,authorId,mahalleId,createdAt,updatedAt)"
+    },
+    {
+      "ok": true,
+      "label": "POST listing istemci id korunur"
+    },
+    {
+      "ok": true,
+      "label": "GET listings öğe şekli"
+    },
+    {
+      "ok": true,
+      "label": "GET listing şekli"
+    },
+    {
+      "ok": true,
+      "label": "POST response şekli (id,listingId,fromUserId,message,kind)"
+    },
+    {
+      "ok": true,
+      "label": "POST response → listing şekli"
+    },
+    {
+      "ok": true,
+      "label": "GET responses öğe şekli"
+    },
+    {
+      "ok": true,
+      "label": "PATCH /v1/listings/:id → completed"
+    },
+    {
+      "ok": true,
+      "label": "GET /v1/mahalle/:id/snapshot şekli"
+    },
+    {
+      "ok": true,
+      "label": "PUT /v1/mahalle/:id/snapshot şekli"
+    }
+  ]
+}

@@ -43,7 +43,13 @@ export type Draft = {
 /** Çevrimdışı işlem kuyruğu — bağlantıda flush + merge. */
 export type OutboxOp = {
   id: string;
-  op: 'upsert_listing' | 'upsert_response' | 'set_status';
+  op:
+    | 'upsert_listing'
+    | 'upsert_response'
+    | 'set_status'
+    | 'patch_listing'
+    | 'delete_listing'
+    | 'accept_response';
   payloadJson: string;
   createdAt: number;
   synced: number;
@@ -59,6 +65,14 @@ export type Session = {
   uid: string;
   displayName: string;
   mahalleId: string | null;
+  /** API Bearer token (POST /v1/session). */
+  token?: string;
+  /** Kullanıcı görünen adı en az bir kez özellikle seçti. */
+  displayNameSet?: boolean;
+  /** Mahalle davet kodu ile doğrulandı (POST /v1/neighborhoods/verify). */
+  mahalleVerified?: boolean;
+  /** Bildirimler açık (push iskeleti / yerel bayrak). */
+  pushEnabled?: boolean;
 };
 
 /** Mahalle bulutu anlık görüntüsü (cihazlar arası senkron). */

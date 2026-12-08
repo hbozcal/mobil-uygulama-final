@@ -78,3 +78,9 @@ export async function getListingRow(id: string): Promise<Listing | null> {
   const row = await db.getFirstAsync<Listing>(`SELECT * FROM listings WHERE id = ?`, [id]);
   return row ? mapListing(row) : null;
 }
+
+export async function deleteListingRow(id: string) {
+  const db = await getDb();
+  await db.runAsync(`DELETE FROM responses WHERE listingId = ?`, [id]);
+  await db.runAsync(`DELETE FROM listings WHERE id = ?`, [id]);
+}

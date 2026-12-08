@@ -1,14 +1,28 @@
-import { Redirect, router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { type Href, Redirect, router } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, PrimaryButton, Surface } from '../src/components/ui';
 import { useAppBootstrap } from '../src/hooks/useAppBootstrap';
+import { needsDisplayNameSetup } from '../src/lib/session';
 import { colors, radii, spacing, touch } from '../src/theme';
 
 const FEATURES = [
-  { title: 'Tür renkleri sabit', body: 'İhtiyaç turuncu · Teklif yeşil' },
-  { title: 'Numara gizli', body: 'İlan formunda telefon yok' },
-  { title: '3 sekme', body: 'Mahalle · İlan ver · İlanlarım' },
+  {
+    icon: 'color-palette-outline' as const,
+    title: 'İhtiyaç ve teklif ayrı',
+    body: 'Turuncu ihtiyaç · yeşil teklif',
+  },
+  {
+    icon: 'shield-checkmark-outline' as const,
+    title: 'Numara gizli',
+    body: 'İlan formunda telefon yok',
+  },
+  {
+    icon: 'people-outline' as const,
+    title: 'Mahalle odaklı',
+    body: 'İlanlar yalnız seçtiğin mahalleye düşer',
+  },
 ] as const;
 
 export default function SplashGate() {
@@ -38,6 +52,10 @@ export default function SplashGate() {
     );
   }
 
+  if (needsDisplayNameSetup(session)) {
+    return <Redirect href={'/profil-ad' as Href} />;
+  }
+
   if (!session.mahalleId) {
     return <Redirect href="/mahalle-sec" />;
   }
@@ -64,12 +82,15 @@ export default function SplashGate() {
       <View style={styles.features}>
         {FEATURES.map((f) => (
           <Surface key={f.title} style={styles.featureCard}>
-            <AppText variant="bodyStrong" style={{ fontSize: 13 }}>
-              {f.title}
-            </AppText>
-            <AppText variant="caption" style={{ marginTop: 2, color: colors.mutedSoft }}>
-              {f.body}
-            </AppText>
+            <Ionicons name={f.icon} size={20} color={colors.offer} />
+            <View style={{ flex: 1 }}>
+              <AppText variant="bodyStrong" style={{ fontSize: 13 }}>
+                {f.title}
+              </AppText>
+              <AppText variant="caption" style={{ marginTop: 2, color: colors.mutedSoft }}>
+                {f.body}
+              </AppText>
+            </View>
           </Surface>
         ))}
       </View>
@@ -81,7 +102,7 @@ export default function SplashGate() {
           onPress={() => router.replace('/(tabs)')}
         />
         <AppText variant="caption" style={styles.hint}>
-          Yeşiltepe · varsayılan mahalle
+          Mahallen ~1 km civarı komşularla paylaşılır
         </AppText>
       </View>
     </View>
@@ -109,6 +130,7 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: colors.ink,
     backgroundColor: colors.soft,
+    borderRadius: radii.lg,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -128,10 +150,14 @@ const styles = StyleSheet.create({
   features: { gap: spacing.sm },
   featureCard: {
     minHeight: touch.min,
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: 14,
-    borderRadius: radii.sm,
-    ...{ shadowOpacity: 0, elevation: 0 },
+    borderRadius: radii.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    shadowOpacity: 0,
+    elevation: 0,
   },
   footer: { gap: spacing.sm },
   hint: { textAlign: 'center', color: colors.mutedSoft, fontSize: 11 },

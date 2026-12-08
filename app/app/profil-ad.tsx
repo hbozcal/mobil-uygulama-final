@@ -1,0 +1,133 @@
+import { Ionicons } from '@expo/vector-icons';
+import { type Href, Redirect, router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppText, Field, PrimaryButton, Surface } from '../src/components/ui';
+import { getSession, needsDisplayNameSetup, updateSession } from '../src/lib/session';
+import { colors, radii, spacing } from '../src/theme';
+import type { Session } from '../src/types';
+
+export default function ProfilAdScreen() {
+  const insets = useSafeAreaInsets();
+  const [session, setSession] = useState<Session | null>(null);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      const s = await getSession();
+      setSession(s);
+      if (s.displayName && s.displayName !== 'Komşu') {
+        setName(s.displayName);
+      }
+    })();
+  }, []);
+
+  if (session && !needsDisplayNameSetup(session)) {
+    return (
+      <Redirect href={(session.mahalleId ? '/(tabs)' : '/mahalle-sec') as Href} />
+    );
+  }
+
+  if (!session) {
+    return (
+      <View style={[styles.center, { paddingTop: insets.top }]}>
+        <ActivityIndicator color={colors.ink} />
+      </View>
+    );
+  }
+
+  async function onSave() {
+    const trimmed = name.trim();
+    if (trimmed.length < 2) {
+      setError('En az 2 karakter yaz.');
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      const next = await updateSession({
+        displayName: trimmed,
+        displayNameSet: true,
+      });
+      if (next.mahalleId) {
+        router.replace('/(tabs)');
+      } else {
+        router.replace('/mahalle-sec');
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <View
+      style={[
+        styles.screen,
+        { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.lg },
+      ]}
+    >
+      <View style={styles.hero}>
+        <View style={styles.iconWrap}>
+          <Ionicons name="person-circle-outline" size={40} color={colors.offer} />
+        </View>
+        <AppText variant="title" style={{ marginTop: spacing.md, textAlign: 'center' }}>
+          Komşular seni nasıl görsün?
+        </AppText>
+        <AppText variant="caption" style={styles.lead}>
+          İlanlarda görünen adın. Telefon numarası istemiyoruz.
+        </AppText>
+      </View>
+
+      <Surface style={styles.form}>
+        <Field
+          label="Görünen ad"
+          value={name}
+          onChangeText={setName}
+          placeholder="Örn. Ayşe"
+          autoCapitalize="words"
+          maxLength={32}
+        />
+        {error ? (
+          <AppText variant="caption" style={styles.err}>
+            {error}
+          </AppText>
+        ) : null}
+        <PrimaryButton
+          label={busy ? 'Kaydediliyor…' : 'Devam et'}
+          onPress={onSave}
+          disabled={busy}
+        />
+      </Surface>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.canvas,
+    paddingHorizontal: spacing.lg,
+    justifyContent: 'center',
+  },
+  center: {
+    flex: 1,
+    backgroundColor: colors.canvas,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hero: { alignItems: 'center', marginBottom: spacing.xl },
+  iconWrap: {
+    width: 72,
+    height: 72,
+    borderRadius: radii.lg,
+    backgroundColor: colors.offerBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lead: { marginTop: spacing.sm, textAlign: 'center', lineHeight: 20 },
+  form: { gap: spacing.sm },
+  err: { color: colors.danger, marginBottom: spacing.sm },
+});

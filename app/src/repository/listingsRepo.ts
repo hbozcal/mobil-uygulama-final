@@ -8,6 +8,7 @@ import type {
   ListingType,
 } from '../types';
 import {
+  deleteListingRow,
   getListingRow,
   listListingsByMahalle,
   mapListing,
@@ -15,6 +16,12 @@ import {
   upsertResponse,
 } from './listingsStore';
 import * as listingsApi from '../services/listingsApi';
+import type { MahalleListingsPage } from '../services/listingsApi';
+import {
+  isLocalMediaUri,
+  resolveMediaUrl,
+  uploadMedia,
+} from '../services/mediaApi';
 import * as responsesApi from '../services/responsesApi';
 import { enqueueOutbox, isOnline, syncMahalle } from './syncRepo';
 
@@ -81,6 +88,35 @@ export async function listOpenByMahalle(mahalleId: string): Promise<Listing[]> {
   return all.filter((l) => l.status === 'open' || l.status === 'responded');
 }
 
+const FEED_PAGE_SIZE = 20;
+
+export type SearchMahalleListingsOpts = {
+  q?: string;
+  type?: ListingType | 'all';
+  limit?: number;
+  offset?: number;
+};
+
+/** Sunucu araması; dönen sayfayı sqlite’a yazar (çevrimdışı önbellek). */
+export async function searchMahalleListings(
+  mahalleId: string,
+  opts: SearchMahalleListingsOpts = {},
+): Promise<MahalleListingsPage> {
+  const page = await listingsApi.listByMahalle(mahalleId, {
+    status: 'active',
+    q: opts.q,
+    type: opts.type === 'all' || !opts.type ? undefined : opts.type,
+    limit: opts.limit ?? FEED_PAGE_SIZE,
+    offset: opts.offset ?? 0,
+  });
+  for (const item of page.items) {
+    await upsertListing(item);
+  }
+  return page;
+}
+
+export { FEED_PAGE_SIZE };
+
 export async function getListingById(id: string): Promise<Listing | null> {
   return getListingRow(id);
 }
@@ -118,6 +154,19 @@ export async function listResponses(listingId: string): Promise<ListingResponse[
   );
 }
 
+async function resolveImageUriForPublish(
+  imageUri: string | null | undefined,
+  online: boolean,
+): Promise<string | null> {
+  if (!imageUri) return null;
+  if (!isLocalMediaUri(imageUri)) {
+    return imageUri.startsWith('/') ? resolveMediaUrl(imageUri) : imageUri;
+  }
+  if (!online) return imageUri;
+  const uploaded = await uploadMedia(imageUri);
+  return resolveMediaUrl(uploaded.url);
+}
+
 export async function publishListing(input: {
   type: ListingType;
   title: string;
@@ -127,6 +176,8 @@ export async function publishListing(input: {
   mahalleId: string;
   imageUri?: string | null;
 }): Promise<Listing> {
+  const online = await isOnline();
+  const imageUri = await resolveImageUriForPublish(input.imageUri, online);
   const now = Date.now();
   const item: Listing = {
     id: newId('lst'),
@@ -137,13 +188,13 @@ export async function publishListing(input: {
     authorId: input.authorId,
     authorName: input.authorName,
     mahalleId: input.mahalleId,
-    imageUri: input.imageUri ?? null,
+    imageUri: imageUri ?? null,
     createdAt: now,
     updatedAt: now,
   };
   await upsertListing(item);
   await enqueueOutbox('upsert_listing', item);
-  if (await isOnline()) {
+  if (online) {
     try {
       await listingsApi.create(item.mahalleId, {
         id: item.id,
@@ -251,6 +302,122 @@ export async function respondToListing(input: {
   }
 
   return { listing: bumped, response, queued: !online };
+}
+
+export async function updateListingFields(input: {
+  listingId: string;
+  actorId: string;
+  title?: string;
+  description?: string;
+  imageUri?: string | null;
+}): Promise<{ listing: Listing; queued: boolean }> {
+  const row = await getListingRow(input.listingId);
+  if (!row) throw new Error('İlan bulunamadı.');
+  if (row.authorId !== input.actorId) {
+    throw new Error('Yalnızca ilan sahibi düzenleyebilir.');
+  }
+  if (normalizeStatus(row.status) === 'completed') {
+    throw new Error('Tamamlanmış ilan düzenlenemez.');
+  }
+
+  const online = await isOnline();
+  let imageUri = row.imageUri ?? null;
+  if (input.imageUri !== undefined) {
+    imageUri = await resolveImageUriForPublish(input.imageUri, online);
+  }
+
+  const updated: Listing = {
+    ...row,
+    title: input.title !== undefined ? input.title.trim() : row.title,
+    description:
+      input.description !== undefined ? input.description.trim() : row.description,
+    imageUri,
+    updatedAt: Date.now(),
+  };
+  if (!updated.title) throw new Error('Başlık zorunlu.');
+
+  await upsertListing(updated);
+  await enqueueOutbox('patch_listing', {
+    listingId: updated.id,
+    title: updated.title,
+    description: updated.description,
+    imageUri: updated.imageUri,
+  });
+
+  if (online) {
+    try {
+      await listingsApi.patchFields(updated.id, {
+        title: updated.title,
+        description: updated.description,
+        imageUri: updated.imageUri,
+      });
+    } catch {
+      // outbox + snapshot senkronu
+    }
+    await syncMahalle(updated.mahalleId);
+  }
+
+  return { listing: updated, queued: !online };
+}
+
+export async function withdrawListing(
+  listingId: string,
+  actorId: string,
+): Promise<{ queued: boolean }> {
+  const row = await getListingRow(listingId);
+  if (!row) throw new Error('İlan bulunamadı.');
+  if (row.authorId !== actorId) {
+    throw new Error('Yalnızca ilan sahibi geri çekebilir.');
+  }
+
+  const online = await isOnline();
+  if (!online) {
+    throw new Error('İlanı geri çekmek için internet bağlantısı gerekir.');
+  }
+
+  await deleteListingRow(listingId);
+  await enqueueOutbox('delete_listing', { listingId });
+
+  try {
+    await listingsApi.remove(listingId);
+  } catch {
+    // snapshot push ile uzak kopya güncellenir
+  }
+  await syncMahalle(row.mahalleId);
+  return { queued: false };
+}
+
+/** İlan sahibi bir komşunun yanıtını kabul eder (yardımcı seçimi). */
+export async function acceptResponseByOwner(input: {
+  listingId: string;
+  responseId: string;
+  ownerId: string;
+}): Promise<{ listing: Listing; response: ListingResponse }> {
+  const listing = await getListingRow(input.listingId);
+  if (!listing) throw new Error('İlan bulunamadı.');
+  if (listing.authorId !== input.ownerId) {
+    throw new Error('Yalnızca ilan sahibi yanıt kabul edebilir.');
+  }
+  if (normalizeStatus(listing.status) === 'completed') {
+    throw new Error('Tamamlanmış ilana yanıt kabul edilemez.');
+  }
+
+  const online = await isOnline();
+  if (!online) {
+    throw new Error('Yanıt kabulü için internet bağlantısı gerekir.');
+  }
+
+  const result = await responsesApi.accept(input.listingId, input.responseId);
+  await upsertListing(result.listing);
+  await upsertResponse(result.response);
+  await enqueueOutbox('accept_response', {
+    listingId: input.listingId,
+    responseId: input.responseId,
+    response: result.response,
+    listing: result.listing,
+  });
+  await syncMahalle(listing.mahalleId);
+  return result;
 }
 
 export async function completeListing(

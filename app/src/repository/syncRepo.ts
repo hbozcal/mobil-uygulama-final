@@ -12,6 +12,7 @@ import {
 } from '../lib/syncStore';
 import type { Listing, ListingResponse, ListingStatus, MahalleSnapshot, OutboxOp } from '../types';
 import {
+  deleteListingRow,
   getListingRow,
   listListingsByMahalle,
   listResponsesByMahalle,
@@ -150,6 +151,33 @@ export async function flushOutbox(): Promise<number> {
         status: ListingStatus;
       };
       await applyStatusBump(listingId, status);
+    } else if (row.op === 'patch_listing') {
+      const patch = payload as {
+        listingId: string;
+        title: string;
+        description: string;
+        imageUri?: string | null;
+      };
+      const rowListing = await getListingRow(patch.listingId);
+      if (rowListing) {
+        await upsertListing({
+          ...rowListing,
+          title: patch.title,
+          description: patch.description,
+          imageUri: patch.imageUri ?? null,
+          updatedAt: Date.now(),
+        });
+      }
+    } else if (row.op === 'delete_listing') {
+      const { listingId } = payload as { listingId: string };
+      await deleteListingRow(listingId);
+    } else if (row.op === 'accept_response') {
+      const data = payload as {
+        response: ListingResponse;
+        listing: Listing;
+      };
+      await upsertListing(data.listing);
+      await upsertResponse(data.response);
     }
     await markOutboxSynced(row.id);
     n += 1;

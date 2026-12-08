@@ -1,7 +1,13 @@
-/** Durum rank — istemciyle aynı kural (geriye gitmez). */
+/** Durum rank — istemciyle aynı kural (geriye gitmez). withdrawn burada yok (ayrı yaşam döngüsü). */
 const STATUS_RANK = { open: 0, responded: 1, completed: 2 };
 
+/** İlan sahibi geri çektiğinde kullanılır; açık listelerde gösterilmez, snapshot'ta kalır. */
+function isWithdrawn(raw) {
+  return raw === 'withdrawn';
+}
+
 function normalizeStatus(raw) {
+  if (raw === 'withdrawn') return 'withdrawn';
   if (raw === 'responded') return 'responded';
   if (raw === 'completed' || raw === 'closed') return 'completed';
   return 'open';
@@ -14,10 +20,25 @@ function mergeStatus(a, b) {
 }
 
 function mergeListing(a, b) {
-  const status = mergeStatus(a.status, b.status);
   const aUp = a.updatedAt ?? a.createdAt ?? 0;
   const bUp = b.updatedAt ?? b.createdAt ?? 0;
   const newer = aUp >= bUp ? a : b;
+  const aW = isWithdrawn(a.status);
+  const bW = isWithdrawn(b.status);
+  const monotonic = mergeStatus(
+    aW ? 'open' : normalizeStatus(a.status),
+    bW ? 'open' : normalizeStatus(b.status),
+  );
+  let status = monotonic;
+  if (monotonic === 'completed') {
+    status = 'completed';
+  } else if (aW && bW) {
+    status = 'withdrawn';
+  } else if (aW && aUp >= bUp) {
+    status = 'withdrawn';
+  } else if (bW && bUp >= aUp) {
+    status = 'withdrawn';
+  }
   return {
     ...newer,
     status,
@@ -77,6 +98,7 @@ module.exports = {
   mergeSnapshots,
   normalizeStatus,
   mergeStatus,
+  isWithdrawn,
   mergeListing,
   mergeResponse,
   mergeListings,

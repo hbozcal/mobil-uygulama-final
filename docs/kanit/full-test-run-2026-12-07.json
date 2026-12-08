@@ -1,0 +1,17 @@
+{
+  "ranAt": "2026-12-07T20:16:46+03:00",
+  "backendHealth": { "ok": true, "api": "v1", "url": "http://127.0.0.1:8787" },
+  "suites": [
+    { "name": "backend vitest api.v1 + sync.two-client", "tests": 15, "passed": 15, "failed": 0 },
+    { "name": "smoke:two-client (E2E canlı hub)", "checks": 9, "passed": 9, "failed": 0 },
+    { "name": "smoke:mobile-contract (E2E mobil /v1 sözleşme)", "checks": 13, "passed": 13, "failed": 0 },
+    { "name": "mobile typecheck", "passed": true },
+    { "name": "mobile vitest merge/status", "tests": 8, "passed": 8, "failed": 0 }
+  ],
+  "totals": {
+    "automatedTests": 23,
+    "e2eSmokeChecks": 22,
+    "allPassed": true
+  },
+  "notes": "UI Detox/Maestro yok; E2E = canlı API smoke (iki istemci + mobil sözleşme)."
+}

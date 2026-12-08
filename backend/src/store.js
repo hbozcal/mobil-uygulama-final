@@ -1,13 +1,15 @@
 const fs = require('fs');
 const path = require('path');
+const db = require('./db');
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const STORE_FILE = path.join(DATA_DIR, 'mahalle-store.json');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
+db.init(DATA_DIR);
 
-/** @type {{ mahalle: Record<string, object>, sessions: Record<string, object> }} */
-let store = { mahalle: {}, sessions: {} };
+/** @type {{ mahalle: Record<string, object>, sessions: Record<string, object>, reports: object[], blocks: object[] }} */
+let store = { mahalle: {}, sessions: {}, reports: [], blocks: [] };
 
 function isSnapshot(val) {
   return (
@@ -19,15 +21,26 @@ function isSnapshot(val) {
   );
 }
 
+function emptyMeta() {
+  return {
+    reports: [],
+    blocks: [],
+  };
+}
+
 function migrateRaw(raw) {
   if (!raw || typeof raw !== 'object') {
-    return { mahalle: {}, sessions: {} };
+    return { mahalle: {}, sessions: {}, ...emptyMeta() };
   }
+  const reports = Array.isArray(raw.reports) ? raw.reports : [];
+  const blocks = Array.isArray(raw.blocks) ? raw.blocks : [];
   if (raw.mahalle && typeof raw.mahalle === 'object' && !isSnapshot(raw.mahalle)) {
     return {
       mahalle: raw.mahalle,
       sessions:
         raw.sessions && typeof raw.sessions === 'object' ? raw.sessions : {},
+      reports,
+      blocks,
     };
   }
   const mahalle = {};
@@ -40,31 +53,47 @@ function migrateRaw(raw) {
     }
   }
   if (Object.keys(mahalle).length > 0) {
-    return { mahalle, sessions };
+    return { mahalle, sessions, reports, blocks };
   }
-  return { mahalle: {}, sessions };
+  return { mahalle: {}, sessions: {}, reports, blocks };
 }
 
 let migratedOnLoad = false;
+let importedFromJson = false;
 
 function loadStore() {
   try {
+    if (!db.isEmpty()) {
+      store = db.loadAll();
+      return;
+    }
+
     if (fs.existsSync(STORE_FILE)) {
       const raw = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8'));
       const hadNewShape = !!(raw.mahalle && typeof raw.mahalle === 'object');
       store = migrateRaw(raw);
       if (!hadNewShape && Object.keys(store.mahalle).length > 0) {
         migratedOnLoad = true;
-        saveStore();
       }
+      importedFromJson = true;
+      saveStore();
+      db.setMeta('imported_from_json', new Date().toISOString());
+      return;
     }
+
+    store = { mahalle: {}, sessions: {}, reports: [], blocks: [] };
   } catch {
-    store = { mahalle: {}, sessions: {} };
+    store = { mahalle: {}, sessions: {}, reports: [], blocks: [] };
   }
 }
 
 function saveStore() {
-  fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), 'utf8');
+  db.saveAll(store);
+  try {
+    fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), 'utf8');
+  } catch {
+    /* JSON yedek isteğe bağlı; SQLite birincil */
+  }
 }
 
 function emptySnap(mahalleId) {
@@ -86,6 +115,14 @@ function getMahalleCount() {
 
 function getSession(uid) {
   return store.sessions[uid] || null;
+}
+
+function findSessionByToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  for (const session of Object.values(store.sessions)) {
+    if (session.token === token) return session;
+  }
+  return null;
 }
 
 function setSession(session) {
@@ -129,6 +166,52 @@ function newId(prefix) {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
+function addReport(report) {
+  store.reports.push(report);
+  saveStore();
+  return report;
+}
+
+function listBlocksForUser(blockerUid) {
+  return store.blocks.filter((b) => b.blockerUid === blockerUid);
+}
+
+function findBlock(blockerUid, blockedUid) {
+  return (
+    store.blocks.find(
+      (b) => b.blockerUid === blockerUid && b.blockedUid === blockedUid,
+    ) || null
+  );
+}
+
+function addBlock(block) {
+  if (findBlock(block.blockerUid, block.blockedUid)) {
+    return findBlock(block.blockerUid, block.blockedUid);
+  }
+  store.blocks.push(block);
+  saveStore();
+  return block;
+}
+
+function removeBlock(blockerUid, blockedUid) {
+  const before = store.blocks.length;
+  store.blocks = store.blocks.filter(
+    (b) => !(b.blockerUid === blockerUid && b.blockedUid === blockedUid),
+  );
+  if (store.blocks.length !== before) {
+    saveStore();
+    return true;
+  }
+  return false;
+}
+
+function isBlockedBetween(uidA, uidB) {
+  if (!uidA || !uidB || uidA === uidB) return false;
+  return (
+    findBlock(uidA, uidB) !== null || findBlock(uidB, uidA) !== null
+  );
+}
+
 loadStore();
 
 module.exports = {
@@ -141,9 +224,17 @@ module.exports = {
   setMahalleSnap,
   getMahalleCount,
   getSession,
+  findSessionByToken,
   setSession,
   findListingById,
   updateMahalle,
   newId,
+  addReport,
+  listBlocksForUser,
+  findBlock,
+  addBlock,
+  removeBlock,
+  isBlockedBetween,
   migratedOnLoad,
+  importedFromJson,
 };

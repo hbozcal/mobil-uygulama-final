@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as Network from 'expo-network';
 import { useEffect, useState } from 'react';
@@ -65,7 +66,7 @@ export default function IlanVerScreen() {
     if (!perm.granted) {
       const gal = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!gal.granted) {
-        Alert.alert('İzin gerekli', 'Kamera veya galeri izni verin (kısıt prototipi).');
+        Alert.alert('İzin gerekli', 'Kamera veya galeri izni verin.');
         return;
       }
     }
@@ -81,7 +82,7 @@ export default function IlanVerScreen() {
   async function takePhoto() {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Kamera izni', 'Kişisel kısıt prototipi için kamera izni gerekir.');
+      Alert.alert('Kamera izni', 'Fotoğraf çekmek için kamera izni gerekir.');
       return;
     }
     const result = await ImagePicker.launchCameraAsync({ quality: 0.7 });
@@ -103,9 +104,7 @@ export default function IlanVerScreen() {
 
       if (!isOnline) {
         await persistDraft(1);
-        setToast(
-          'Çevrimdışı: taslak kaydedildi. Bağlantı gelince Mahalle’den yenile / tekrar yayınla.',
-        );
+        setToast('Çevrimdışı kaydedildi. Bağlantı gelince otomatik yayınlanır.');
         return;
       }
 
@@ -144,15 +143,12 @@ export default function IlanVerScreen() {
     >
       {!online && (
         <View style={styles.banner} accessibilityRole="alert">
-          <AppText variant="bodyStrong" style={{ color: colors.need, fontSize: 13 }}>
-            Çevrimdışı — taslak sqlite’a yazılır (kısıt prototipi).
+          <Ionicons name="cloud-offline-outline" size={18} color={colors.need} />
+          <AppText variant="bodyStrong" style={{ color: colors.need, fontSize: 13, flex: 1 }}>
+            Çevrimdışısın. İlan bağlantı gelince yayınlanır.
           </AppText>
         </View>
       )}
-
-      <AppText variant="caption" style={styles.hintTop}>
-        Tür seçmeden metin yazılmaz
-      </AppText>
 
       <AppText variant="label" style={styles.label}>
         Tür
@@ -173,6 +169,12 @@ export default function IlanVerScreen() {
                 active && { backgroundColor: c, borderColor: c },
               ]}
             >
+              <Ionicons
+                name={t === 'need' ? 'hand-left-outline' : 'gift-outline'}
+                size={18}
+                color={active ? colors.white : colors.ink}
+                style={{ marginRight: 6 }}
+              />
               <AppText
                 variant="bodyStrong"
                 style={{ color: active ? colors.white : colors.ink }}
@@ -205,19 +207,22 @@ export default function IlanVerScreen() {
         value={description}
         onChangeText={setDescription}
         onBlur={() => persistDraft(0)}
-        placeholder="Kısa not (telefon yazma)"
+        placeholder="Kısa not — telefon numarası yazma"
         placeholderTextColor={colors.mutedSoft}
         multiline
         accessibilityLabel="Açıklama"
       />
 
       <View style={styles.privacyNote}>
-        <AppText variant="bodyStrong" style={{ fontSize: 13 }}>
-          Telefon numarası bu formda yok.
-        </AppText>
-        <AppText variant="caption" style={{ marginTop: 2, color: colors.mutedSoft }}>
-          Yanıtlar uygulama içi mesajla gelir.
-        </AppText>
+        <Ionicons name="shield-checkmark-outline" size={18} color={colors.offer} />
+        <View style={{ flex: 1 }}>
+          <AppText variant="bodyStrong" style={{ fontSize: 13 }}>
+            Telefon numarası bu formda yok
+          </AppText>
+          <AppText variant="caption" style={{ marginTop: 2, color: colors.mutedSoft }}>
+            Yanıtlar uygulama içi mesajla gelir.
+          </AppText>
+        </View>
       </View>
 
       <AppText variant="label" style={styles.label}>
@@ -253,9 +258,6 @@ export default function IlanVerScreen() {
           {toast}
         </AppText>
       ) : null}
-      <AppText variant="caption" style={styles.note}>
-        Telefon alanı yok (HCI). Taslaklar expo-sqlite’da tutulur.
-      </AppText>
     </ScrollView>
   );
 }
@@ -263,12 +265,14 @@ export default function IlanVerScreen() {
 const styles = StyleSheet.create({
   wrap: { padding: spacing.lg, backgroundColor: colors.canvas, paddingBottom: 48 },
   banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     backgroundColor: colors.needBg,
     padding: spacing.sm,
     borderRadius: radii.md,
     marginBottom: spacing.md,
   },
-  hintTop: { color: colors.mutedSoft, marginBottom: spacing.sm },
   label: { marginBottom: 6, marginTop: 10, color: colors.muted },
   row: { flexDirection: 'row', gap: 10, marginBottom: 8 },
   typeBtn: {
@@ -280,6 +284,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',
+    flexDirection: 'row',
   },
   input: {
     minHeight: touch.min,
@@ -303,6 +308,9 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     borderRadius: radii.md,
     padding: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
   },
   preview: {
     width: '100%',
@@ -312,5 +320,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.line,
   },
   toast: { marginTop: 14, color: colors.offer, textAlign: 'center' },
-  note: { marginTop: 16, lineHeight: 18 },
 });
