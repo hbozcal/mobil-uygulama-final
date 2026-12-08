@@ -44,39 +44,62 @@ for (const k of ['storeFile', 'storePassword', 'keyAlias', 'keyPassword']) {
   }
 }
 
-// Gradle string escape
-const esc = (s) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-
 const marker = '// KOMSU_RELEASE_SIGNING';
 const releaseBlock = `
         release {
             ${marker}
-            storeFile file('${esc(props.storeFile)}')
-            storePassword '${esc(props.storePassword)}'
-            keyAlias '${esc(props.keyAlias)}'
-            keyPassword '${esc(props.keyPassword)}'
+            def keystorePropertiesFile = rootProject.file("keystore.properties")
+            def keystoreProperties = new Properties()
+            keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+            storeFile file(keystoreProperties['storeFile'])
+            storePassword keystoreProperties['storePassword']
+            keyAlias keystoreProperties['keyAlias']
+            keyPassword keystoreProperties['keyPassword']
         }`;
 
-if (!/signingConfigs\s*\{/.test(text)) {
+const signingMatch = text.match(/signingConfigs\s*\{/);
+if (!signingMatch) {
   console.error('signingConfigs bloğu yok');
   process.exit(1);
 }
 
-// debug bloğundan sonra release ekle
-if (!/signingConfigs\s*\{[\s\S]*release\s*\{/.test(text)) {
-  text = text.replace(
-    /(signingConfigs\s*\{[\s\S]*?debug\s*\{[\s\S]*?\n\s*\})/,
-    `$1${releaseBlock}`,
-  );
+const start = signingMatch.index;
+let depth = 0;
+let end = -1;
+for (let i = start; i < text.length; i++) {
+  if (text[i] === '{') depth++;
+  else if (text[i] === '}') {
+    depth--;
+    if (depth === 0) {
+      end = i;
+      break;
+    }
+  }
+}
+if (end < 0) {
+  console.error('signingConfigs kapanışı bulunamadı');
+  process.exit(1);
 }
 
-// release buildType debug imzasını bırakmasın
+const signingBlock = text.slice(start, end + 1);
+if (!/release\s*\{/.test(signingBlock)) {
+  // debug } ile signingConfigs } arasına release ekle
+  text = text.slice(0, end) + releaseBlock + '\n    ' + text.slice(end);
+}
+
+// release buildType: debug imzasını bırakma
 text = text.replace(
   /(buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?)signingConfig\s+signingConfigs\.debug/,
   '$1signingConfig signingConfigs.release',
 );
 
-if (!text.includes('signingConfigs.release') && !text.includes(marker)) {
+// çift satırları tek bırak
+text = text.replace(
+  /(release\s*\{\s*\n\s*signingConfig\s+signingConfigs\.release\s*\n\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*)signingConfig\s+signingConfigs\.release\s*\n/,
+  '$1',
+);
+
+if (!text.includes(marker)) {
   console.error('release signing enjekte edilemedi');
   process.exit(1);
 }
