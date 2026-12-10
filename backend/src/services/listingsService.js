@@ -43,9 +43,33 @@ function applyStatusFilter(items, statusFilter) {
   return items.filter((l) => isVisibleInFeed(l.status));
 }
 
+function parseCellsParam(raw) {
+  if (raw == null || raw === '') return null;
+  const list = String(raw)
+    .split(',')
+    .map((c) => c.trim())
+    .filter(Boolean)
+    .slice(0, 120);
+  return list.length ? list : null;
+}
+
+/**
+ * H3 hücre filtresi: h3Index olan ilanlar cells kümesinde olmalı;
+ * h3Index yoksa (eski kayıt) mahalle kapsamında tutulur.
+ */
+function applyCellsFilter(items, cells) {
+  if (!cells || cells.length === 0) return items;
+  const set = new Set(cells);
+  return items.filter((l) => {
+    const cell = l.h3Index ? String(l.h3Index).trim() : '';
+    if (!cell) return true;
+    return set.has(cell);
+  });
+}
+
 /**
  * @param {string} mahalleId
- * @param {{ status?: string, type?: string, q?: string, limit?: number, offset?: number }} opts
+ * @param {{ status?: string, type?: string, q?: string, limit?: number, offset?: number, cells?: string }} opts
  */
 function listByMahalle(mahalleId, opts = {}) {
   const limit = parseBoundedInt(opts.limit, 20, 50);
@@ -67,6 +91,8 @@ function listByMahalle(mahalleId, opts = {}) {
   if (opts.q) {
     items = items.filter((l) => matchesSearch(l, opts.q));
   }
+
+  items = applyCellsFilter(items, parseCellsParam(opts.cells));
 
   items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
@@ -104,7 +130,8 @@ function assertEditableStatus(status) {
 }
 
 function createListing(mahalleId, body, session) {
-  const { id: clientId, type, title, description, imageUri } = body;
+  const { id: clientId, type, title, description, imageUri, h3Index, visibilityRadiusMeters } =
+    body;
   if (!type || !title || !description) {
     throw new Error('type, title, description gerekli');
   }
@@ -131,6 +158,13 @@ function createListing(mahalleId, body, session) {
     createdAt: now,
     updatedAt: now,
   };
+  if (h3Index != null && String(h3Index).trim()) {
+    listing.h3Index = String(h3Index).trim();
+  }
+  const radius = Number(visibilityRadiusMeters);
+  if (Number.isFinite(radius) && radius > 0) {
+    listing.visibilityRadiusMeters = Math.round(radius);
+  }
 
   updateMahalle(mahalleId, (snap) => {
     snap.listings.unshift(listing);

@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { DisasterBanner } from '../../src/components/mahalle/DisasterBanner';
 import { ListingList } from '../../src/components/mahalle/ListingList';
 import { MahalleFilterBar } from '../../src/components/mahalle/MahalleFilterBar';
 import { MahalleHeader } from '../../src/components/mahalle/MahalleHeader';
@@ -20,6 +21,7 @@ export default function MahalleScreen() {
         favoriteCount={s.favoriteIds.size}
         onChange={s.filters.setFilter}
       />
+      {s.disasterMode ? <DisasterBanner /> : null}
       {s.unverifiedBanner ? <VerificationBanner onDismiss={s.dismissVerifyBanner} /> : null}
       {s.statusNote ? (
         <AppText variant="caption" style={styles.sync}>

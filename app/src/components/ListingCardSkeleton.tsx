@@ -1,10 +1,11 @@
 import { StyleSheet, View } from 'react-native';
+import { t } from '../i18n';
 import { colors, elevation, radii, spacing } from '../theme';
 import { Skeleton } from './Skeleton';
 
 export function ListingCardSkeleton({ withImage = false }: { withImage?: boolean }) {
   return (
-    <View style={styles.card} accessibilityLabel="İlan yükleniyor" accessibilityRole="progressbar">
+    <View style={styles.card} accessibilityLabel={t('a11y.listingLoading')} accessibilityRole="progressbar">
       <View style={styles.bar} />
       <View style={styles.body}>
         <View style={styles.topRow}>

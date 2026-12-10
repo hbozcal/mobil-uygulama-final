@@ -1,13 +1,10 @@
 import { View, StyleSheet } from 'react-native';
+import { t } from '../i18n';
 import type { ListingStatus } from '../types';
 import { colors, radii, spacing } from '../theme';
 import { AppText } from './ui';
 
-const STEPS: { key: ListingStatus; label: string }[] = [
-  { key: 'open', label: 'Açık' },
-  { key: 'responded', label: 'Yanıtlandı' },
-  { key: 'completed', label: 'Tamamlandı' },
-];
+const STEP_KEYS: ListingStatus[] = ['open', 'responded', 'completed'];
 
 function rank(status: ListingStatus): number {
   if (status === 'completed') return 2;
@@ -17,17 +14,19 @@ function rank(status: ListingStatus): number {
 
 export function StatusStepper({ status }: { status: ListingStatus }) {
   const current = rank(status);
+  const currentLabel = t(`status.${STEP_KEYS[current] ?? 'open'}`);
   return (
     <View
       style={styles.wrap}
       accessibilityRole="text"
-      accessibilityLabel={`Durum: ${STEPS[current]?.label ?? status}`}
+      accessibilityLabel={t('status.a11y', { label: currentLabel })}
     >
-      {STEPS.map((step, i) => {
+      {STEP_KEYS.map((key, i) => {
         const done = i <= current;
         const active = i === current;
+        const label = t(`status.${key}`);
         return (
-          <View key={step.key} style={styles.step}>
+          <View key={key} style={styles.step}>
             <View
               style={[
                 styles.dot,
@@ -46,9 +45,9 @@ export function StatusStepper({ status }: { status: ListingStatus }) {
               }}
               numberOfLines={1}
             >
-              {step.label}
+              {label}
             </AppText>
-            {i < STEPS.length - 1 ? (
+            {i < STEP_KEYS.length - 1 ? (
               <View style={[styles.line, i < current && styles.lineDone]} />
             ) : null}
           </View>

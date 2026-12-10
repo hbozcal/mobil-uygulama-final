@@ -1,5 +1,6 @@
 import { ScrollView, StyleSheet } from 'react-native';
 import type { MahalleFilter } from '../../hooks/useMahalleFilters';
+import { t } from '../../i18n';
 import { spacing } from '../../theme';
 import { FilterChip } from '../ui';
 
@@ -15,10 +16,10 @@ export function MahalleFilterBar({
   onChange: (f: MahalleFilter) => void;
 }) {
   const chips: { key: MahalleFilter; label: string; count: number }[] = [
-    { key: 'all', label: 'Tümü', count: counts.all },
-    { key: 'need', label: 'İhtiyaç', count: counts.need },
-    { key: 'offer', label: 'Teklif', count: counts.offer },
-    { key: 'favorites', label: 'Favoriler', count: favoriteCount },
+    { key: 'all', label: t('mahalleHome.filterAll'), count: counts.all },
+    { key: 'need', label: t('mahalleHome.filterNeed'), count: counts.need },
+    { key: 'offer', label: t('mahalleHome.filterOffer'), count: counts.offer },
+    { key: 'favorites', label: t('mahalleHome.filterFavorites'), count: favoriteCount },
   ];
 
   return (

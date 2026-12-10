@@ -42,17 +42,19 @@ Tüm fazlar (1–5) uygulama İlerleyiş ekranında tamamlandı olarak görünü
 - Yerel TR örnek hiyerarşi + API normalize (`district`)
 - GPS önerisi hâlâ teyit + davet kodundan ayrı
 
-## Faz 7 — Yarıçap politikası (2500 → 5000 m) — iskelet
+## Faz 7 — Yarıçap politikası (2500 → 5000 m)
 
 - Varsayılan tarama / görünürlük **2500 m**
 - Açık ilan **48 saat** yanıtsız kalırsa erişim **5000 m** (`geoPolicy.ts`)
 - Oturum: `browseRadiusMeters`, `radiusTier`
+- Akış: browse yarıçapına göre H3 k-ring + API `cells` + istemci yedek filtre
 
-## Faz 8 — H3 / altıgen indeks (Uber tarzı) — iskelet
+## Faz 8 — H3 / altıgen indeks (Uber tarzı)
 
 - Hücre id: `h3Grid.ts` (`latLngToCell`, `cellsInRadius`)
-- Mahalle merkezinden `h3Index`; liste sorgusu hücre kümesi ile hızlandırılacak
-- Sonraki adım: gerçek `h3-js` + backend hücre indeksi
+- Mahalle merkezinden `h3Index`; yayınında ilana yazılır
+- `GET /v1/mahalle/:id/listings?cells=` hücre filtresi; istemci de aynı kümeyi uygular
+- Sonraki adım (opsiyonel): gerçek `h3-js` + kalıcı hücre indeksi
 
 ## Faz 9 — İletişim doğrulama + gizlilik (zorunlu)
 
@@ -60,4 +62,26 @@ Tüm fazlar (1–5) uygulama İlerleyiş ekranında tamamlandı olarak görünü
 - Telefon doğrulama (`/dogrula-telefon`) — devam için zorunlu
 - `phonePrivate` yalnız oturumda; API/ilan/yanıtta yayınlanmaz
 - Mesajlarda telefon/IBAN otomatik maskelenir (`contactPrivacy.ts`)
-- Akış: ad → e-posta → telefon → mahalle → uygulama
+- Akış: KVKK → ad → e-posta → telefon → mahalle → uygulama
+
+## Faz 10 — KVKK + EAS/OTA (docs/wiring + Play kaydet)
+
+- Güncel `docs/gizlilik-politikasi.md` + `docs/gizlilik.html`
+- Uygulama içi `/kvkk` onay + `/gizlilik` okuma
+- Yerel **Verilerimi sil** (İlanlarım) — sunucu kalıcı silme API’si yok
+- Opsiyonel Sentry + `docs/eas-ota.md` (preview/production channel)
+- Play: trader-status + `gizlilik.html` blob URL Opera ile kaydedildi (`docs/kanit/f10-*-opera.png`)
+- Kalan: Yayınlama özeti → incelemeye gönder (hızlı kontrol); gerçek Sentry DSN; `eas update` denemesi
+
+## Faz 11 — Mesajlaşma
+
+- Kabul sonrası ilan altında thread + sahip/seçilen komşu yazışması
+- Yeni yanıt rozeti (İlanlarım / kart; AsyncStorage lastSeen)
+- Gelen kutusu sekmesi (thread listesi → `/ilan/[id]`)
+- Thread push: soft token sync + yerel stub (`threadNotify`); sunucu fan-out kalan
+
+## Faz 12 — Afet / acil
+
+- Mahalle afet modu bayrağı (oturum + AsyncStorage)
+- Ana sayfa banner + hazır ihtiyaç şablonları → `ilan-ver` prefills
+- KVKK afet notu güncellendi (`gizlilik-politikasi.md` §8)

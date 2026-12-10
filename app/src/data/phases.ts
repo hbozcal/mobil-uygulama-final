@@ -86,7 +86,7 @@ export const PHASES: Phase[] = [
       {
         id: 'f7-feed',
         label: 'Akışta hücre/yarıçap filtre (backend)',
-        status: 'pending',
+        status: 'done',
       },
     ],
   },
@@ -99,7 +99,7 @@ export const PHASES: Phase[] = [
       {
         id: 'f8-api',
         label: 'API’de hücreyle ilan sorgusu',
-        status: 'pending',
+        status: 'done',
       },
     ],
   },
@@ -114,6 +114,40 @@ export const PHASES: Phase[] = [
         label: 'Mesajda numara maskeleme / asla gösterme',
         status: 'done',
       },
+    ],
+  },
+  {
+    id: 'faz10',
+    title: 'Faz 10 — KVKK / gizlilik',
+    items: [
+      { id: 'f10-policy', label: 'Güncel gizlilik + HTML (Play URL)', status: 'done' },
+      { id: 'f10-consent', label: 'Uygulama içi KVKK onay ekranı', status: 'done' },
+      { id: 'f10-delete', label: 'Hesap / veri silme talebi akışı', status: 'done' },
+      {
+        id: 'f10-play',
+        label: 'Play trader + gizlilik URL + Data safety (Opera kaydet)',
+        status: 'done',
+      },
+    ],
+  },
+  {
+    id: 'faz11',
+    title: 'Faz 11 — Mesajlaşma',
+    items: [
+      { id: 'f11-thread', label: 'Kabul sonrası thread (ilan altında)', status: 'done' },
+      { id: 'f11-badge', label: 'Yeni yanıt rozeti', status: 'done' },
+      { id: 'f11-inbox', label: 'Gelen kutusu sekmesi', status: 'done' },
+      { id: 'f11-push', label: 'Thread push (yanıt + kabul)', status: 'done' },
+    ],
+  },
+  {
+    id: 'faz12',
+    title: 'Faz 12 — Afet / acil yardım',
+    items: [
+      { id: 'f12-mode', label: 'Mahalle afet modu bayrağı', status: 'done' },
+      { id: 'f12-banner', label: 'Acil ihtiyaç vurgusu / banner', status: 'done' },
+      { id: 'f12-templates', label: 'Hazır afet ilan şablonları', status: 'done' },
+      { id: 'f12-kvkk', label: 'Afet veri işlemenin KVKK notu', status: 'done' },
     ],
   },
 ];

@@ -27,6 +27,14 @@ describe('mergeListing', () => {
     expect(m.createdAt).toBe(1000);
     expect(m.updatedAt).toBe(2000);
   });
+
+  it('never regresses status when newer row has older lifecycle', () => {
+    const a = listing({ id: '1', status: 'completed', title: 'done', updatedAt: 5000 });
+    const b = listing({ id: '1', status: 'open', title: 'stale remote', updatedAt: 6000 });
+    const m = mergeListing(a, b);
+    expect(m.title).toBe('stale remote');
+    expect(m.status).toBe('completed');
+  });
 });
 
 describe('mergeListings', () => {
@@ -53,6 +61,24 @@ describe('mergeResponses', () => {
     const merged = mergeResponses(local, remote);
     expect(merged).toHaveLength(1);
     expect(merged[0].message).toBe('b');
+  });
+
+  it('deduplicates many ids and sorts by createdAt asc', () => {
+    const mk = (id: string, createdAt: number, message: string): ListingResponse => ({
+      id,
+      listingId: 'l1',
+      fromUserId: 'u',
+      fromUserName: 'U',
+      message,
+      kind: 'reply',
+      createdAt,
+      updatedAt: createdAt,
+    });
+    const local = [mk('r1', 1, 'local'), mk('r2', 2, 'keep')];
+    const remote = [mk('r1', 1, 'remote-newer'), mk('r3', 3, 'only-remote')];
+    const merged = mergeResponses(local, remote);
+    expect(merged.map((r) => r.id)).toEqual(['r1', 'r2', 'r3']);
+    expect(merged.find((r) => r.id === 'r1')?.message).toBe('remote-newer');
   });
 });
 

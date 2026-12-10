@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NEIGHBORHOODS } from '../data/neighborhoods';
+import { t } from '../i18n';
 import {
   filterByBlockedAuthors,
   getBlockedUidSet,
@@ -13,6 +14,8 @@ import {
   toggleFavoriteListing,
 } from '../lib/favorites';
 import { GEO } from '../lib/geoPolicy';
+import { browseCellsForSession, filterListingsByCells } from '../lib/feedGeoFilter';
+import { readDisasterModeFlag } from '../lib/disasterMode';
 import { reportSilent } from '../lib/reportError';
 import { getSession } from '../lib/session';
 import { isApiConfigured } from '../services/apiConfig';
@@ -48,6 +51,9 @@ export function useMahalleScreen() {
   const [mahalleId, setMahalleId] = useState<string | null>(null);
   const [mahalleName, setMahalleName] = useState('');
   const [browseRadiusM, setBrowseRadiusM] = useState<number>(GEO.BASE_RADIUS_M);
+  const [browseCells, setBrowseCells] = useState<string[] | null>(null);
+  const [mahalleH3, setMahalleH3] = useState<string | null>(null);
+  const [disasterMode, setDisasterModeState] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingFeed, setLoadingFeed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -60,6 +66,7 @@ export function useMahalleScreen() {
   const [blockedUids, setBlockedUids] = useState<Set<string>>(() => new Set());
   const blockedRef = useRef<Set<string>>(new Set());
   const feedRequestRef = useRef(0);
+  const browseCellsRef = useRef<string[] | null>(null);
 
   const refreshFavorites = useCallback(async () => {
     const ids = await getFavoriteIdSet();
@@ -86,9 +93,14 @@ export function useMahalleScreen() {
           q: filters.debouncedQuery,
           type: filters.filter === 'favorites' ? 'all' : filters.filter,
           offset,
+          cells: browseCellsRef.current ?? undefined,
         });
         if (req !== feedRequestRef.current) return;
-        const slice = filterByBlockedAuthors(page.items, blockedRef.current);
+        const slice = filterListingsByCells(
+          filterByBlockedAuthors(page.items, blockedRef.current),
+          browseCellsRef.current,
+          mahalleH3,
+        );
         setFeedTotal(page.total);
         setFeedItems((prev) => (append ? [...prev, ...slice] : slice));
       } catch (e) {
@@ -104,7 +116,7 @@ export function useMahalleScreen() {
         }
       }
     },
-    [filters.debouncedQuery, filters.filter],
+    [filters.debouncedQuery, filters.filter, mahalleH3],
   );
 
   const load = useCallback(async () => {
@@ -137,22 +149,36 @@ export function useMahalleScreen() {
         mahalleId: s.mahalleId,
       });
       const sync = await syncMahalle(s.mahalleId);
-      if (n > 0) notes.push(`${n} bekleyen ilan yayınlandı`);
-      if (sync.flushed > 0) notes.push(`${sync.flushed} işlem güncellendi`);
+      if (n > 0) notes.push(t('mahalleHome.syncPublished', { count: n }));
+      if (sync.flushed > 0) notes.push(t('mahalleHome.syncFlushed', { count: sync.flushed }));
     } else if (pending > 0) {
-      notes.push(`${pending} işlem bağlantı bekliyor`);
+      notes.push(t('mahalleHome.syncPending', { count: pending }));
     } else if (!online) {
-      notes.push('Çevrimdışı — mahalle önbelleği gösteriliyor');
+      notes.push(t('mahalleHome.syncOffline'));
     }
     setStatusNote(notes.length ? notes.join(' · ') : null);
 
     await seedIfEmpty(s.mahalleId);
     await refreshLocalCache(s.mahalleId);
-    if (useServer) await fetchFeedPage(s.mahalleId, 0, false);
 
     const n = NEIGHBORHOODS.find((x) => x.id === s.mahalleId);
     setMahalleName(n?.name ?? s.mahalleId);
-    setBrowseRadiusM(s.browseRadiusMeters ?? GEO.BASE_RADIUS_M);
+    const radius = s.browseRadiusMeters ?? GEO.BASE_RADIUS_M;
+    setBrowseRadiusM(radius);
+    const h3 = s.h3Index ?? n?.h3Index ?? null;
+    setMahalleH3(h3);
+    const cells = browseCellsForSession({
+      h3Index: h3,
+      browseRadiusMeters: radius,
+    });
+    browseCellsRef.current = cells;
+    setBrowseCells(cells);
+
+    const disaster =
+      s.disasterMode === true || (await readDisasterModeFlag());
+    setDisasterModeState(disaster);
+
+    if (useServer) await fetchFeedPage(s.mahalleId, 0, false);
     await refreshFavorites();
     setInitialLoading(false);
   }, [session, fetchFeedPage, refreshFavorites, refreshLocalCache]);
@@ -184,10 +210,11 @@ export function useMahalleScreen() {
       });
     }
     if (serverFeed) return feedItems;
-    return filterListings(cacheItems, {
+    const local = filterListings(cacheItems, {
       type: filters.filter,
       query: filters.debouncedQuery,
     });
+    return filterListingsByCells(local, browseCells, mahalleH3);
   }, [
     serverFeed,
     feedItems,
@@ -196,6 +223,8 @@ export function useMahalleScreen() {
     filters.debouncedQuery,
     favoriteListings,
     blockedUids,
+    browseCells,
+    mahalleH3,
   ]);
 
   const counts = useMemo(
@@ -237,6 +266,7 @@ export function useMahalleScreen() {
     filters,
     mahalleName,
     browseRadiusM,
+    disasterMode,
     statusNote,
     unverifiedBanner,
     dismissVerifyBanner,

@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText, Surface } from '../src/components/ui';
 import { getOverallProgress, getPhaseProgress, PHASES } from '../src/data/phases';
+import { t } from '../src/i18n';
 import { colors, radii, spacing } from '../src/theme';
 
 function CheckRow({ label, done }: { label: string; done: boolean }) {
@@ -29,16 +30,16 @@ export default function IlerlemeScreen() {
       contentContainerStyle={styles.wrap}
     >
       <AppText variant="caption" style={styles.lead}>
-        KomşuKapısı yol haritası — tamamlanan adımlar yeşil işaretlidir.
+        {t('ilerleme.lead')}
       </AppText>
 
       <Surface style={styles.summary}>
-        <AppText variant="label">Genel ilerleme</AppText>
+        <AppText variant="label">{t('ilerleme.summaryLabel')}</AppText>
         <AppText variant="title" style={{ marginTop: 6 }}>
           %{overall.percent}
         </AppText>
         <AppText variant="caption" style={{ marginTop: 4 }}>
-          {overall.done} / {overall.total} madde
+          {t('ilerleme.summaryCount', { done: overall.done, total: overall.total })}
         </AppText>
         <View style={styles.barTrack}>
           <View style={[styles.barFill, { width: `${overall.percent}%` }]} />
@@ -58,7 +59,7 @@ export default function IlerlemeScreen() {
             </View>
             {active ? (
               <AppText variant="caption" style={styles.nowBadge}>
-                Şu an bu fazda
+                {t('ilerleme.currentPhase')}
               </AppText>
             ) : null}
             <View style={{ marginTop: spacing.sm, gap: 8 }}>

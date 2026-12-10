@@ -42,3 +42,19 @@ export const useSessionStore = create<SessionStore>((set) => ({
 export function useSession(): Session | null {
   return useSessionStore((s) => s.session);
 }
+
+export function useSessionUid(): string {
+  return useSessionStore((s) => s.session?.uid ?? '');
+}
+
+export function useSessionProfile(): {
+  uid: string;
+  displayName: string;
+  mahalleId: string | null;
+} {
+  return useSessionStore((s) => ({
+    uid: s.session?.uid ?? '',
+    displayName: s.session?.displayName ?? 'Komşu',
+    mahalleId: s.session?.mahalleId ?? null,
+  }));
+}

@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
+import { zodResolver } from '@hookform/resolvers/zod';
 import * as Network from 'expo-network';
-import { useEffect, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import {
-  Alert,
   Image,
   Pressable,
   ScrollView,
@@ -12,102 +13,131 @@ import {
   View,
 } from 'react-native';
 import { AppText, PrimaryButton, SecondaryButton } from '../../src/components/ui';
-import { persistPhoto } from '../../src/lib/photos';
-import { getSession } from '../../src/lib/session';
+import { useDebouncedDraft } from '../../src/hooks/useDebouncedDraft';
+import { usePhotoPicker } from '../../src/hooks/usePhotoPicker';
+import { t } from '../../src/i18n';
+import { GEO } from '../../src/lib/geoPolicy';
+import {
+  listingDraftSchema,
+  type ListingDraftFormValues,
+} from '../../src/schemas/listingDraftSchema';
 import {
   clearDraft,
   getLatestDraft,
   publishListing,
-  saveDraft,
 } from '../../src/repository/listingsRepo';
+import { useSession, useSessionProfile } from '../../src/store/sessionStore';
+import { useUiToastStore } from '../../src/store/uiToastStore';
 import { colors, radii, spacing, touch } from '../../src/theme';
 import type { ListingType } from '../../src/types';
 
+function firstParam(v: string | string[] | undefined): string {
+  if (Array.isArray(v)) return v[0] ?? '';
+  return v ?? '';
+}
+
 export default function IlanVerScreen() {
-  const [type, setType] = useState<ListingType>('need');
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+  const { uid, displayName, mahalleId } = useSessionProfile();
+  const session = useSession();
+  const params = useLocalSearchParams<{
+    type?: string;
+    title?: string;
+    description?: string;
+    disaster?: string;
+  }>();
+  const toast = useUiToastStore((s) => s.show);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [draftId, setDraftId] = useState<string | undefined>();
   const [online, setOnline] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const prefillsApplied = useRef(false);
 
-  useEffect(() => {
-    (async () => {
-      const d = await getLatestDraft();
-      if (d) {
-        setDraftId(d.localId);
-        setType(d.type);
-        setTitle(d.title);
-        setDescription(d.description);
-        setPhotoUri(d.photoLocalUri ?? null);
-      }
-      const state = await Network.getNetworkStateAsync();
-      setOnline(!!state.isConnected && state.isInternetReachable !== false);
-    })();
-  }, []);
+  const {
+    control,
+    watch,
+    reset,
+    handleSubmit,
+  } = useForm<ListingDraftFormValues>({
+    resolver: zodResolver(listingDraftSchema),
+    defaultValues: { type: 'need', title: '', description: '' },
+    mode: 'onSubmit',
+  });
 
-  /** Yeni yazımda eski başarı mesajını gizle — yalnızca yayın sonrası gösterilir */
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 4000);
-    return () => clearTimeout(t);
-  }, [toast]);
+  const type = watch('type');
+  const title = watch('title');
+  const description = watch('description') ?? '';
 
-  function clearToastOnEdit() {
-    if (toast) setToast(null);
-  }
-
-  async function persistDraft(pendingPublish = 0) {
-    const saved = await saveDraft({
+  const { persistNow, setBaselineFromLoaded } = useDebouncedDraft(
+    {
       localId: draftId,
       type,
       title,
       description,
       photoLocalUri: photoUri,
-      pendingPublish,
-    });
-    setDraftId(saved.localId);
-    return saved;
-  }
+    },
+    { debounceMs: 800, onDraftId: setDraftId },
+  );
 
-  async function pickPhoto() {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) {
-      const gal = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!gal.granted) {
-        Alert.alert('İzin gerekli', 'Kamera veya galeri izni verin.');
-        return;
+  const { pickFromGallery, takePhoto, busy: photoBusy } = usePhotoPicker({
+    onPhoto: setPhotoUri,
+  });
+
+  useEffect(() => {
+    (async () => {
+      const paramTitle = firstParam(params.title).trim();
+      const paramDesc = firstParam(params.description).trim();
+      const paramType = firstParam(params.type);
+      const fromDisaster =
+        firstParam(params.disaster) === '1' ||
+        (!!paramTitle && !!paramDesc);
+
+      if (fromDisaster && !prefillsApplied.current) {
+        prefillsApplied.current = true;
+        const listingType: ListingType =
+          paramType === 'offer' ? 'offer' : 'need';
+        reset({
+          type: listingType,
+          title: paramTitle,
+          description: paramDesc,
+        });
+        setBaselineFromLoaded({
+          type: listingType,
+          title: paramTitle,
+          description: paramDesc,
+          photoLocalUri: null,
+        });
+      } else {
+        const d = await getLatestDraft();
+        if (d) {
+          setDraftId(d.localId);
+          reset({
+            type: d.type,
+            title: d.title,
+            description: d.description,
+          });
+          setPhotoUri(d.photoLocalUri ?? null);
+          setBaselineFromLoaded({
+            localId: d.localId,
+            type: d.type,
+            title: d.title,
+            description: d.description,
+            photoLocalUri: d.photoLocalUri ?? null,
+          });
+        } else {
+          setBaselineFromLoaded({
+            type: 'need',
+            title: '',
+            description: '',
+            photoLocalUri: null,
+          });
+        }
       }
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.7,
-      exif: false,
-    });
-    if (!result.canceled && result.assets[0]?.uri) {
-      setPhotoUri(await persistPhoto(result.assets[0].uri));
-    }
-  }
+      const state = await Network.getNetworkStateAsync();
+      setOnline(!!state.isConnected && state.isInternetReachable !== false);
+    })();
+  }, [reset, setBaselineFromLoaded, params.title, params.description, params.type, params.disaster]);
 
-  async function takePhoto() {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) {
-      Alert.alert('Kamera izni', 'Fotoğraf çekmek için kamera izni gerekir.');
-      return;
-    }
-    const result = await ImagePicker.launchCameraAsync({ quality: 0.7, exif: false });
-    if (!result.canceled && result.assets[0]?.uri) {
-      setPhotoUri(await persistPhoto(result.assets[0].uri));
-    }
-  }
-
-  async function onPublish() {
-    if (!title.trim()) {
-      Alert.alert('Eksik', 'Başlık zorunlu.');
-      return;
-    }
+  const submitPublish = handleSubmit(async (values) => {
     setBusy(true);
     try {
       const net = await Network.getNetworkStateAsync();
@@ -115,37 +145,46 @@ export default function IlanVerScreen() {
       setOnline(isOnline);
 
       if (!isOnline) {
-        await persistDraft(1);
-        setToast('Çevrimdışı kaydedildi. Bağlantı gelince otomatik yayınlanır.');
+        const saved = await persistNow(1);
+        setDraftId(saved.localId);
+        toast(t('ilanVer.toastOfflineDraft'));
         return;
       }
 
-      const session = await getSession();
-      if (!session.mahalleId) {
-        Alert.alert('Mahalle yok', 'Önce mahalle seç.');
+      if (!mahalleId) {
+        toast(t('ilanVer.toastMahalleRequired'));
         return;
       }
 
       await publishListing({
-        type,
-        title,
-        description,
-        authorId: session.uid,
-        authorName: session.displayName,
-        mahalleId: session.mahalleId,
+        type: values.type,
+        title: values.title,
+        description: values.description ?? '',
+        authorId: uid,
+        authorName: displayName,
+        mahalleId,
         imageUri: photoUri,
+        h3Index: session?.h3Index,
+        visibilityRadiusMeters: session?.browseRadiusMeters ?? GEO.BASE_RADIUS_M,
       });
 
       if (draftId) await clearDraft(draftId);
-      setTitle('');
-      setDescription('');
+      reset({ type: 'need', title: '', description: '' });
       setPhotoUri(null);
       setDraftId(undefined);
-      setToast('Yayınlandı');
+      setBaselineFromLoaded({
+        type: 'need',
+        title: '',
+        description: '',
+        photoLocalUri: null,
+      });
+      toast(t('ilanVer.toastPublished'));
     } finally {
       setBusy(false);
     }
-  }
+  }, () => {
+    toast(t('ilanVer.toastTitleRequired'));
+  });
 
   return (
     <ScrollView
@@ -157,128 +196,143 @@ export default function IlanVerScreen() {
         <View style={styles.banner} accessibilityRole="alert">
           <Ionicons name="cloud-offline-outline" size={18} color={colors.need} />
           <AppText variant="bodyStrong" style={{ color: colors.need, fontSize: 13, flex: 1 }}>
-            Çevrimdışısın. İlan bağlantı gelince yayınlanır.
+            {t('ilanVer.offlineBanner')}
           </AppText>
         </View>
       )}
 
       <AppText variant="label" style={styles.label}>
-        Tür
+        {t('ilanVer.typeLabel')}
       </AppText>
-      <View style={styles.row}>
-        {(['need', 'offer'] as ListingType[]).map((t) => {
-          const active = type === t;
-          const c = t === 'need' ? colors.need : colors.offer;
-          return (
-            <Pressable
-              key={t}
-              onPress={() => {
-                clearToastOnEdit();
-                setType(t);
-              }}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={t === 'need' ? 'İhtiyaç' : 'Teklif'}
-              style={[
-                styles.typeBtn,
-                active && { backgroundColor: c, borderColor: c },
-              ]}
-            >
-              <Ionicons
-                name={t === 'need' ? 'hand-left-outline' : 'gift-outline'}
-                size={18}
-                color={active ? colors.white : colors.ink}
-                style={{ marginRight: 6 }}
-              />
-              <AppText
-                variant="bodyStrong"
-                style={{ color: active ? colors.white : colors.ink }}
-              >
-                {t === 'need' ? 'İhtiyaç' : 'Teklif'}
-              </AppText>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <AppText variant="label" style={styles.label}>
-        Başlık
-      </AppText>
-      <TextInput
-        style={styles.input}
-        value={title}
-        onChangeText={(v) => {
-          clearToastOnEdit();
-          setTitle(v);
-        }}
-        onBlur={() => persistDraft(0)}
-        placeholder="Örn. Matkap lazım bugün"
-        placeholderTextColor={colors.mutedSoft}
-        accessibilityLabel="Başlık"
+      <Controller
+        control={control}
+        name="type"
+        render={({ field: { value, onChange } }) => (
+          <View style={styles.row}>
+            {(['need', 'offer'] as ListingType[]).map((listingType) => {
+              const active = value === listingType;
+              const c = listingType === 'need' ? colors.need : colors.offer;
+              return (
+                <Pressable
+                  key={listingType}
+                  onPress={() => onChange(listingType)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={
+                    listingType === 'need' ? t('ilanVer.typeNeed') : t('ilanVer.typeOffer')
+                  }
+                  style={[
+                    styles.typeBtn,
+                    active && { backgroundColor: c, borderColor: c },
+                  ]}
+                >
+                  <Ionicons
+                    name={listingType === 'need' ? 'hand-left-outline' : 'gift-outline'}
+                    size={18}
+                    color={active ? colors.white : colors.ink}
+                    style={{ marginRight: 6 }}
+                  />
+                  <AppText
+                    variant="bodyStrong"
+                    style={{ color: active ? colors.white : colors.ink }}
+                  >
+                    {listingType === 'need' ? t('ilanVer.typeNeed') : t('ilanVer.typeOffer')}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
       />
 
       <AppText variant="label" style={styles.label}>
-        Açıklama
+        {t('ilanVer.titleLabel')}
       </AppText>
-      <TextInput
-        style={[styles.input, styles.area]}
-        value={description}
-        onChangeText={(v) => {
-          clearToastOnEdit();
-          setDescription(v);
-        }}
-        onBlur={() => persistDraft(0)}
-        placeholder="Kısa not — telefon numarası yazma"
-        placeholderTextColor={colors.mutedSoft}
-        multiline
-        accessibilityLabel="Açıklama"
+      <Controller
+        control={control}
+        name="title"
+        render={({ field: { value, onChange, onBlur } }) => (
+          <TextInput
+            style={styles.input}
+            value={value}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            placeholder={t('ilanVer.titlePlaceholder')}
+            placeholderTextColor={colors.mutedSoft}
+            accessibilityLabel={t('ilanVer.titleLabel')}
+          />
+        )}
+      />
+
+      <AppText variant="label" style={styles.label}>
+        {t('ilanVer.descriptionLabel')}
+      </AppText>
+      <Controller
+        control={control}
+        name="description"
+        render={({ field: { value, onChange, onBlur } }) => (
+          <TextInput
+            style={[styles.input, styles.area]}
+            value={value ?? ''}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            placeholder={t('ilanVer.descriptionPlaceholder')}
+            placeholderTextColor={colors.mutedSoft}
+            multiline
+            accessibilityLabel={t('ilanVer.descriptionLabel')}
+          />
+        )}
       />
 
       <View style={styles.privacyNote}>
         <Ionicons name="shield-checkmark-outline" size={18} color={colors.offer} />
         <View style={{ flex: 1 }}>
           <AppText variant="bodyStrong" style={{ fontSize: 13 }}>
-            Telefon numarası bu formda yok
+            {t('ilanVer.privacyTitle')}
           </AppText>
           <AppText variant="caption" style={{ marginTop: 2, color: colors.mutedSoft }}>
-            Yanıtlar uygulama içi mesajla gelir.
+            {t('ilanVer.privacyHint')}
           </AppText>
         </View>
       </View>
 
       <AppText variant="label" style={styles.label}>
-        Fotoğraf
+        {t('ilanVer.photoLabel')}
       </AppText>
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
-          <SecondaryButton label="Kamera" onPress={takePhoto} />
+          <SecondaryButton
+            label={t('ilanVer.cameraButton')}
+            onPress={() => {
+              if (!photoBusy) void takePhoto();
+            }}
+          />
         </View>
         <View style={{ flex: 1 }}>
-          <SecondaryButton label="Galeri" onPress={pickPhoto} />
+          <SecondaryButton
+            label={t('ilanVer.galleryButton')}
+            onPress={() => {
+              if (!photoBusy) void pickFromGallery();
+            }}
+          />
         </View>
       </View>
       {photoUri ? (
         <Image
           source={{ uri: photoUri }}
           style={styles.preview}
-          accessibilityLabel="Seçilen fotoğraf"
+          accessibilityLabel={t('ilanVer.photoPreviewA11y')}
         />
       ) : null}
 
       <View style={{ marginTop: spacing.lg }}>
         <PrimaryButton
-          label={busy ? 'Kaydediliyor…' : 'Yayınla'}
-          onPress={onPublish}
-          disabled={busy}
+          label={busy ? t('ilanVer.publishBusy') : t('ilanVer.publishButton')}
+          onPress={() => void submitPublish()}
+          disabled={busy || photoBusy}
           tone={type === 'need' ? 'need' : 'offer'}
         />
       </View>
-
-      {toast ? (
-        <AppText variant="bodyStrong" style={styles.toast}>
-          {toast}
-        </AppText>
-      ) : null}
     </ScrollView>
   );
 }
@@ -340,5 +394,4 @@ const styles = StyleSheet.create({
     marginTop: 10,
     backgroundColor: colors.line,
   },
-  toast: { marginTop: 14, color: colors.offer, textAlign: 'center' },
 });

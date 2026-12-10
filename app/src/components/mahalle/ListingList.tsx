@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import type { MahalleFilter } from '../../hooks/useMahalleFilters';
+import { t } from '../../i18n';
 import { colors, spacing, touch } from '../../theme';
 import type { Listing } from '../../types';
 import { ListingCard } from '../ListingCard';
@@ -102,14 +103,14 @@ export function ListingList({
             onPress={onLoadMore}
             style={styles.loadMore}
             accessibilityRole="button"
-            accessibilityLabel="Daha fazla ilan yükle"
+            accessibilityLabel={t('mahalleHome.loadMoreA11y')}
             disabled={loadingMore}
           >
             {loadingMore ? (
               <ActivityIndicator color={colors.ink} />
             ) : (
               <AppText variant="bodyStrong" style={{ color: colors.ink }}>
-                Daha fazla
+                {t('mahalleHome.loadMore')}
               </AppText>
             )}
           </Pressable>
@@ -132,11 +133,11 @@ export function ListingList({
             <AppText variant="caption" style={styles.empty}>
               {filter === 'favorites'
                 ? favoriteCount === 0
-                  ? 'Henüz favori ilanın yok. Karttaki kalbe dokunarak ekle.'
-                  : 'Aramana uyan favori ilan yok.'
+                  ? t('mahalleHome.emptyFavoritesNone')
+                  : t('mahalleHome.emptyFavoritesQuery')
                 : cacheEmpty
-                  ? 'Bu mahallede henüz açık ilan yok. İlk ilanı sen ver.'
-                  : 'Arama veya filtreye uyan ilan yok. Filtreyi temizle veya başka kelime dene.'}
+                  ? t('mahalleHome.emptyMahalle')
+                  : t('mahalleHome.emptyFilter')}
             </AppText>
           </View>
         )

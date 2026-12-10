@@ -96,6 +96,8 @@ export type SearchMahalleListingsOpts = {
   type?: ListingType | 'all';
   limit?: number;
   offset?: number;
+  /** H3 hücre listesi (browse radius k-ring) */
+  cells?: string[];
 };
 
 /** Sunucu araması; dönen sayfayı sqlite’a yazar (çevrimdışı önbellek). */
@@ -103,12 +105,15 @@ export async function searchMahalleListings(
   mahalleId: string,
   opts: SearchMahalleListingsOpts = {},
 ): Promise<MahalleListingsPage> {
+  const cells =
+    opts.cells && opts.cells.length > 0 ? opts.cells.slice(0, 120).join(',') : undefined;
   const page = await listingsApi.listByMahalle(mahalleId, {
     status: 'active',
     q: opts.q,
     type: opts.type === 'all' || !opts.type ? undefined : opts.type,
     limit: opts.limit ?? FEED_PAGE_SIZE,
     offset: opts.offset ?? 0,
+    cells,
   });
   for (const item of page.items) {
     await upsertListing(item);
@@ -176,6 +181,8 @@ export async function publishListing(input: {
   authorName: string;
   mahalleId: string;
   imageUri?: string | null;
+  h3Index?: string;
+  visibilityRadiusMeters?: number;
 }): Promise<Listing> {
   const online = await isOnline();
   const imageUri = await resolveImageUriForPublish(input.imageUri, online);
@@ -192,6 +199,10 @@ export async function publishListing(input: {
     imageUri: imageUri ?? null,
     createdAt: now,
     updatedAt: now,
+    ...(input.h3Index ? { h3Index: input.h3Index } : {}),
+    ...(input.visibilityRadiusMeters
+      ? { visibilityRadiusMeters: input.visibilityRadiusMeters }
+      : {}),
   };
   // Tek doğruluk: yerel + outbox (idempotencyKey = listing id); remote flushOutbox/sync ile
   await upsertListing(item);
@@ -208,6 +219,8 @@ export async function publishListing(input: {
         imageUri: item.imageUri,
         createdAt: item.createdAt,
         updatedAt: item.updatedAt,
+        h3Index: item.h3Index,
+        visibilityRadiusMeters: item.visibilityRadiusMeters,
       });
       // Uzak başarı → aynı anahtarlı outbox satırını işaretlemek için sync flush
     } catch (e) {
@@ -223,6 +236,8 @@ export async function flushPendingDrafts(session: {
   uid: string;
   displayName: string;
   mahalleId: string;
+  h3Index?: string;
+  browseRadiusMeters?: number;
 }): Promise<number> {
   const pending = await listPendingDrafts();
   let flushed = 0;
@@ -236,6 +251,8 @@ export async function flushPendingDrafts(session: {
       authorName: session.displayName,
       mahalleId: session.mahalleId,
       imageUri: d.photoLocalUri,
+      h3Index: session.h3Index,
+      visibilityRadiusMeters: session.browseRadiusMeters,
     });
     await clearDraft(d.localId);
     flushed += 1;

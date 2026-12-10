@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Field, PrimaryButton, Surface } from '../src/components/ui';
+import { t } from '../src/i18n';
 import {
   getSession,
   needsDisplayNameSetup,
@@ -45,7 +46,7 @@ export default function ProfilAdScreen() {
   async function onSave() {
     const trimmed = name.trim();
     if (trimmed.length < 2) {
-      setError('En az 2 karakter yaz.');
+      setError(t('profilAd.errorShort'));
       return;
     }
     setError(null);
@@ -73,20 +74,19 @@ export default function ProfilAdScreen() {
           <Ionicons name="person-circle-outline" size={40} color={colors.offer} />
         </View>
         <AppText variant="title" style={{ marginTop: spacing.md, textAlign: 'center' }}>
-          Komşular seni nasıl görsün?
+          {t('profilAd.title')}
         </AppText>
         <AppText variant="caption" style={styles.lead}>
-          İlanlarda görünen adın. Sonraki adımda e-posta ve telefon doğrulanır; numara
-          mesajlaşmada asla görünmez.
+          {t('profilAd.lead')}
         </AppText>
       </View>
 
       <Surface style={styles.form}>
         <Field
-          label="Görünen ad"
+          label={t('profilAd.label')}
           value={name}
           onChangeText={setName}
-          placeholder="Örn. Ayşe"
+          placeholder={t('profilAd.placeholder')}
           autoCapitalize="words"
           maxLength={32}
         />
@@ -96,7 +96,7 @@ export default function ProfilAdScreen() {
           </AppText>
         ) : null}
         <PrimaryButton
-          label={busy ? 'Kaydediliyor…' : 'Devam et'}
+          label={busy ? t('profilAd.saving') : t('profilAd.continue')}
           onPress={onSave}
           disabled={busy}
         />

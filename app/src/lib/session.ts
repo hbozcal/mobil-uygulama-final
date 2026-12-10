@@ -29,8 +29,22 @@ export function needsPhoneVerification(session: Session): boolean {
   return session.phoneVerified !== true;
 }
 
-/** Onboarding sırası: ad → e-posta → telefon → mahalle */
-export function nextOnboardingHref(session: Session): '/profil-ad' | '/dogrula-email' | '/dogrula-telefon' | '/mahalle-sec' | '/(tabs)' {
+/** KVKK aydınlatma onayı (Faz 10) */
+export function needsKvkkConsent(session: Session): boolean {
+  return !session.kvkkAcceptedAt || session.kvkkAcceptedAt < 1;
+}
+
+/** Onboarding sırası: KVKK → ad → e-posta → telefon → mahalle */
+export function nextOnboardingHref(
+  session: Session,
+):
+  | '/kvkk'
+  | '/profil-ad'
+  | '/dogrula-email'
+  | '/dogrula-telefon'
+  | '/mahalle-sec'
+  | '/(tabs)' {
+  if (needsKvkkConsent(session)) return '/kvkk';
   if (needsDisplayNameSetup(session)) return '/profil-ad';
   if (needsEmailVerification(session)) return '/dogrula-email';
   if (needsPhoneVerification(session)) return '/dogrula-telefon';

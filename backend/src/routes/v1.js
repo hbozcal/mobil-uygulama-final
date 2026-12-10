@@ -168,6 +168,7 @@ router.get('/mahalle/:id/listings', (req, res) => {
     q: req.query.q,
     limit: req.query.limit,
     offset: req.query.offset,
+    cells: req.query.cells,
   });
   res.json(result);
 });

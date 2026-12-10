@@ -30,12 +30,20 @@ module.exports = {
       firebaseStorageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET || '',
       firebaseMessagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '',
       firebaseAppId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID || '',
+      // DSN yalnızca env'den; sahte değer koyma (JS init: src/lib/sentry.ts)
+      sentryDsn:
+        process.env.EXPO_PUBLIC_SENTRY_DSN || process.env.SENTRY_DSN || '',
       eas: {
         projectId: process.env.EAS_PROJECT_ID || undefined,
       },
     },
     updates: {
       fallbackToCacheTimeout: 0,
+      // EAS Update: projectId set edildikten sonra URL otomatik; kanal eas.json profilinde
+      url: process.env.EAS_UPDATE_URL || undefined,
+      requestHeaders: process.env.EAS_UPDATE_CHANNEL
+        ? { 'expo-channel-name': process.env.EAS_UPDATE_CHANNEL }
+        : undefined,
     },
   },
 };

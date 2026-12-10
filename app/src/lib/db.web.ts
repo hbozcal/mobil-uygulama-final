@@ -79,6 +79,8 @@ class MemoryDb {
         imageUri: params[8],
         createdAt: params[9],
         updatedAt: params[10],
+        h3Index: params[11] ?? null,
+        visibilityRadiusMeters: params[12] ?? null,
       };
       store.listings.set(String(row.id), row);
       persist();
@@ -147,6 +149,32 @@ class MemoryDb {
 
     if (/^DELETE FROM listings WHERE id/i.test(s)) {
       store.listings.delete(String(params[0]));
+      persist();
+      return { changes: 1, lastInsertRowId: 0 };
+    }
+
+    if (/^DELETE FROM meta WHERE key/i.test(s)) {
+      store.meta.delete(String(params[0]));
+      persist();
+      return { changes: 1, lastInsertRowId: 0 };
+    }
+
+    if (/^DELETE FROM drafts$/i.test(s) || /^DELETE FROM drafts ;/i.test(s)) {
+      store.drafts.clear();
+      persist();
+      return { changes: 1, lastInsertRowId: 0 };
+    }
+
+    if (/^DELETE FROM outbox$/i.test(s) || /^DELETE FROM outbox ;/i.test(s)) {
+      store.outbox.clear();
+      persist();
+      return { changes: 1, lastInsertRowId: 0 };
+    }
+
+    if (/^DELETE FROM responses WHERE fromUserId/i.test(s)) {
+      for (const [id, row] of [...store.responses.entries()]) {
+        if (row.fromUserId === params[0]) store.responses.delete(id);
+      }
       persist();
       return { changes: 1, lastInsertRowId: 0 };
     }
@@ -225,6 +253,8 @@ class MemoryDb {
         { name: 'imageUri' },
         { name: 'createdAt' },
         { name: 'updatedAt' },
+        { name: 'h3Index' },
+        { name: 'visibilityRadiusMeters' },
       ] as unknown as T[];
     }
 
@@ -254,6 +284,12 @@ class MemoryDb {
     if (/SELECT \* FROM listings WHERE id/i.test(s)) {
       const row = store.listings.get(String(params[0]));
       return row ? ([row] as unknown as T[]) : [];
+    }
+
+    if (/SELECT id FROM listings WHERE authorId/i.test(s)) {
+      return [...store.listings.values()]
+        .filter((r) => r.authorId === params[0])
+        .map((r) => ({ id: r.id })) as unknown as T[];
     }
 
     if (/SELECT \* FROM listings WHERE authorId/i.test(s)) {

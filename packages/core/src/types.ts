@@ -106,6 +106,10 @@ export type Session = {
   phonePrivate?: string;
   /** Doğrulandı bayrağı — numara saklanmadan yeterli */
   phoneVerified?: boolean;
+  /** KVKK aydınlatma / gizlilik onayı (epoch ms) */
+  kvkkAcceptedAt?: number;
+  /** Faz 12 — mahalle afet / acil yardım modu (yerel) */
+  disasterMode?: boolean;
 };
 
 /** Mahalle bulutu anlık görüntüsü (cihazlar arası senkron). */

@@ -2,8 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { statusLabelI18n, t } from '../i18n';
 import { formatRelativeTimeTr } from '../lib/relativeTime';
-import { statusLabel } from '../lib/status';
 import { colors, elevation, radii, spacing, touch } from '../theme';
 import type { Listing } from '../types';
 import { AppText } from './ui';
@@ -13,13 +13,18 @@ export const ListingCard = memo(function ListingCard({
   onPress,
   favorite,
   onToggleFavorite,
+  unreadCount,
 }: {
   item: Listing;
   onPress?: () => void;
   favorite?: boolean;
   onToggleFavorite?: () => void;
+  /** Sahip ilanlarında yeni yanıt sayısı (Faz 11 rozet). */
+  unreadCount?: number;
 }) {
   const isNeed = item.type === 'need';
+  const typeLabel = isNeed ? t('listingCard.need') : t('listingCard.offer');
+  const unread = unreadCount && unreadCount > 0 ? unreadCount : 0;
   // Web: nested <button> yasak — kart View, tıklama alanı ayrı Pressable; favori kardeş
   return (
     <View style={styles.card}>
@@ -29,28 +34,41 @@ export const ListingCard = memo(function ListingCard({
       />
       <View style={styles.body}>
         <View style={styles.topRow}>
-          <View
-            style={[
-              styles.badge,
-              { backgroundColor: isNeed ? colors.needBg : colors.offerBg },
-            ]}
-          >
-            <Ionicons
-              name={isNeed ? 'hand-left-outline' : 'gift-outline'}
-              size={12}
-              color={isNeed ? colors.need : colors.offer}
-              style={{ marginRight: 4 }}
-            />
-            <AppText
-              variant="label"
-              style={{
-                color: isNeed ? colors.need : colors.offer,
-                fontSize: 11,
-                letterSpacing: 0.6,
-              }}
+          <View style={styles.topLeft}>
+            <View
+              style={[
+                styles.badge,
+                { backgroundColor: isNeed ? colors.needBg : colors.offerBg },
+              ]}
             >
-              {isNeed ? 'İhtiyaç' : 'Teklif'}
-            </AppText>
+              <Ionicons
+                name={isNeed ? 'hand-left-outline' : 'gift-outline'}
+                size={12}
+                color={isNeed ? colors.need : colors.offer}
+                style={{ marginRight: 4 }}
+              />
+              <AppText
+                variant="label"
+                style={{
+                  color: isNeed ? colors.need : colors.offer,
+                  fontSize: 11,
+                  letterSpacing: 0.6,
+                }}
+              >
+                {typeLabel}
+              </AppText>
+            </View>
+            {unread > 0 ? (
+              <View
+                style={styles.unreadPill}
+                accessibilityRole="text"
+                accessibilityLabel={t('listingCard.unreadA11y', { count: unread })}
+              >
+                <AppText variant="caption" style={styles.unreadText}>
+                  {t('listingCard.unread', { count: unread > 9 ? '9+' : unread })}
+                </AppText>
+              </View>
+            ) : null}
           </View>
           <View style={styles.timeRow}>
             {onToggleFavorite ? (
@@ -58,7 +76,7 @@ export const ListingCard = memo(function ListingCard({
                 onPress={onToggleFavorite}
                 hitSlop={8}
                 accessibilityRole="button"
-                accessibilityLabel={favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+                accessibilityLabel={favorite ? t('listingCard.favRemove') : t('listingCard.favAdd')}
                 style={styles.favHit}
               >
                 <Ionicons
@@ -81,7 +99,10 @@ export const ListingCard = memo(function ListingCard({
           onPress={onPress}
           disabled={!onPress}
           accessibilityRole={onPress ? 'button' : 'none'}
-          accessibilityLabel={`${isNeed ? 'İhtiyaç' : 'Teklif'}: ${item.title}`}
+          accessibilityLabel={t('listingCard.a11yTypeTitle', {
+            type: typeLabel,
+            title: item.title,
+          })}
           style={({ pressed }) => [pressed && onPress && styles.pressed]}
         >
           <AppText variant="headline" style={{ marginBottom: 4 }} numberOfLines={2}>
@@ -119,7 +140,7 @@ export const ListingCard = memo(function ListingCard({
                 }}
                 numberOfLines={1}
               >
-                {statusLabel(item.status)}
+                {statusLabelI18n(item.status)}
               </AppText>
             </View>
           </View>
@@ -130,7 +151,7 @@ export const ListingCard = memo(function ListingCard({
               contentFit="cover"
               transition={200}
               recyclingKey={item.id}
-              accessibilityLabel="İlan fotoğrafı"
+              accessibilityLabel={t('listingCard.photoA11y')}
             />
           )}
         </Pressable>
@@ -159,6 +180,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 6,
   },
+  topLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -166,6 +188,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: radii.sm,
+  },
+  unreadPill: {
+    backgroundColor: colors.need,
+    borderRadius: radii.sm,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    minWidth: 22,
+    alignItems: 'center',
+  },
+  unreadText: {
+    color: colors.white,
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
   },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   favHit: {

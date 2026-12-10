@@ -2,7 +2,7 @@
 
 Kaynak: Teknik denetim raporu (10 başlık). Bu belge, denetimde tespit edilen her eksikliği nasıl kapatacağımızı, hangi sırayla, hangi ölçütle yapacağımızı tanımlar.
 
-**Durum (2026-12-10):** Faz 0–9 **tamam** (Sentry DSN / tam Drizzle repo göçü / `apps/mobile` fiziksel taşıma hariç). Faz 9: FlatList windowing + memo, bootstrap ağ dışı, arka planda remote kapalı, SQLite v2 indeks, Firebase lazy, a11y chip/modal. Sıradaki: **Faz 10** (EAS/OTA/docs).
+**Durum (2026-12-10):** Faz 0–9 **tamam** (tam Drizzle repo göçü / `apps/mobile` fiziksel taşıma hariç). Faz 10 **docs/wiring ilerliyor**: opsiyonel Sentry (`EXPO_PUBLIC_SENTRY_DSN`), `eas.json` preview+production channel, [eas-ota.md](eas-ota.md). Kalan: gerçek DSN + `eas login`/`eas update` denemesi (ücretli build yok).
 
 ---
 
@@ -157,7 +157,7 @@ export async function apiFetch<S extends z.ZodTypeAny>(
 |---|---|---|---|---|
 | 0 | Kanonik + ADR | 0.5 gün | Karar yazılı | **Tamam** |
 | 1 | CI, lint, typecheck, husky, gitleaks; status+merge test | 2 gün | PR otomatik | **Tamam** |
-| 2 | Hata tipleri, boş catch, Sentry | 1.5 gün | Yutulan hata yok | **Kısmi** (Sentry DSN kaldı) |
+| 2 | Hata tipleri, boş catch, Sentry | 1.5 gün | Yutulan hata yok | **Tamam** (DSN opsiyonel env; sahte yok) |
 | 3 | Zod + tek apiFetch, config | 2 gün | `as T` kalmadı | **Tamam** |
 | 4 | TanStack Query + session, MahalleScreen böl | 3 gün | Parçalar <150 satır | **Tamam** |
 | 5 | Outbox, sync, Drizzle, poll | 4 gün | Testler yeşil | **Tamam** (Drizzle runtime göçü kademeli) |
@@ -165,7 +165,7 @@ export async function apiFetch<S extends z.ZodTypeAny>(
 | 7 | DS + UI + konum | 4-5 gün | Prompt kabulleri | **Tamam** (geoPolicy/H3 önceki; DS/UI bu tur) |
 | 8 | Güvenlik sertleştirme | 1.5 gün | Kabuller | **Tamam** |
 | 9 | Performans + a11y | 2 gün | Metrikler | **Tamam** |
-| 10 | EAS/OTA/docs | 1.5 gün | Etiket build | Bekliyor |
+| 10 | EAS/OTA/docs | 1.5 gün | Etiket build | **Docs/wiring tamam**; etiket/OTA denemesi hesap sahibi |
 
 Toplam ~24-27 iş günü (tek geliştirici).
 

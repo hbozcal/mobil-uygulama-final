@@ -16,12 +16,23 @@ Dashboard’da **Uygulamanızın kurulumunu tamamlayın → Görevleri görünt�
 ## 1. Gizlilik politikası
 
 1. Aç: **Gizlilik politikasını ayarlayın**
-2. URL (dosyayı GitHub’a push ettikten sonra):  
-   `https://github.com/hbozcal/mobil-uygulama-final/blob/master/docs/gizlilik-politikasi.md`  
-   (Google reddederse GitHub Pages veya public HTML kullan.)
+2. URL (push sonrası; HTML tercih):  
+   `https://hbozcal.github.io/mobil-uygulama-final/gizlilik.html`  
+   yedek: `https://github.com/hbozcal/mobil-uygulama-final/blob/master/docs/gizlilik.html`  
+   Markdown: `docs/gizlilik-politikasi.md`
 3. Kaydet.
 
-Kaynak dosya: `docs/gizlilik-politikasi.md`
+**2026-12-10 güncelleme (Faz 10):** Metin e-posta doğrulama + telefon bayrağı + KVKK md. 10/11 ile genişletildi. Play’de URL’yi HTML’e çevirip Data safety’de e-posta (Personal info) toplandığını işaretle; telefon numarası kalıcı toplanmıyor (yalnızca verified flag).
+
+**2026-12-10 Opera CDP (başarılı kaydet):**
+
+| Alan | Sonuç | Kanıt |
+| --- | --- | --- |
+| Satıcı durumu | **Hayır** seçildi → *Değişiklik kaydedildi* | `docs/kanit/f10-trader-status-opera.png` |
+| Gizlilik URL | `…/blob/master/docs/gizlilik.html` kaydedildi | `docs/kanit/f10-privacy-policy-opera.png` |
+| Yayın özeti | 2 değişiklik taslakta; hızlı kontrol «1 sorun / ~13 dk» | `docs/kanit/f10-publishing-overview-opera.png` |
+
+Kalan (elle): Yayınlama özeti → **incelemeye gönder** (hızlı kontrol bitince). GitHub blob Play’in «standart sayfa» kuralına takılırsa yedek: `https://hbozcal.github.io/mobil-uygulama-final/gizlilik.html` veya raw HTML. Data safety beyanları daha önce tamam (e-posta kişisel bilgi; telefon kalıcı toplanmıyor).
 
 ## 2. Oturum açma bilgileri (App access)
 
@@ -52,14 +63,15 @@ Kaynak dosya: `docs/gizlilik-politikasi.md`
 
 | Soru | Cevap |
 | --- | --- |
-| Veri toplanıyor mu? | Evet (yerel / opsiyonel) |
+| Veri toplanıyor mu? | Evet (yerel / opsiyonel API) |
 | Satış? | Hayır |
 | Reklam için paylaşım? | Hayır |
-| Konum | Toplanmaz (mahalle seçimi manuel) |
-| Fotoğraf | Opsiyonel, ilan için; cihazda |
-| Kişisel iletişim (telefon) | Toplanmaz |
-| Şifreleme | HTTPS (uzak kullanılırsa) |
-| Silme isteği | Uygulama silinince yerel veri gider |
+| Konum | Varsayılan toplanmaz; isteğe bağlı eşleme, yuvarlanır |
+| Fotoğraf | Opsiyonel, ilan için |
+| E-posta | Hesap doğrulama (ilanlarda gösterilmez) |
+| Telefon numarası | Kalıcı toplanmaz; yalnız doğrulandı bayrağı |
+| Şifreleme | HTTPS (uzak kullanılırsa) + SecureStore token |
+| Silme isteği | Uygulama silinince yerel veri; uygulama içi silme Faz 10 pending |
 
 ## 7. Mağaza girişi (kısa)
 

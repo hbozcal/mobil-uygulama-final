@@ -7,6 +7,8 @@ export function mapListing(row: Listing): Listing {
     ...row,
     status: normalizeStatus(row.status),
     updatedAt: row.updatedAt || row.createdAt,
+    h3Index: row.h3Index ?? undefined,
+    visibilityRadiusMeters: row.visibilityRadiusMeters ?? undefined,
   };
 }
 
@@ -16,8 +18,8 @@ export async function upsertListing(item: Listing) {
   const updatedAt = item.updatedAt || item.createdAt || Date.now();
   await db.runAsync(
     `INSERT OR REPLACE INTO listings
-      (id, type, title, description, status, authorId, authorName, mahalleId, imageUri, createdAt, updatedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, type, title, description, status, authorId, authorName, mahalleId, imageUri, createdAt, updatedAt, h3Index, visibilityRadiusMeters)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       item.id,
       item.type,
@@ -30,6 +32,8 @@ export async function upsertListing(item: Listing) {
       item.imageUri ?? null,
       item.createdAt,
       updatedAt,
+      item.h3Index ?? null,
+      item.visibilityRadiusMeters ?? null,
     ],
   );
 }

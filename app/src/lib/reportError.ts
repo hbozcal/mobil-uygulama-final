@@ -1,4 +1,5 @@
 import { AppError, toAppError } from './errors';
+import { captureException } from './sentry';
 
 type ReportContext = {
   where: string;
@@ -8,7 +9,8 @@ type ReportContext = {
 
 /**
  * Sessizce yutulan hatalar buraya gelir.
- * Faz 2: console + (ileride) Sentry breadcrumb/capture.
+ * console + (DSN varsa) Sentry.captureException.
+ * AppErrorBoundary da buraya düşer.
  */
 export function reportSilent(err: unknown, context: ReportContext): AppError {
   const appErr = toAppError(err);
@@ -27,7 +29,10 @@ export function reportSilent(err: unknown, context: ReportContext): AppError {
     console.warn('[reportSilent]', context.where, appErr.code);
   }
 
-  // TODO Faz 2/9: Sentry.captureException(appErr, { tags: { where: context.where }, extra })
+  captureException(appErr.cause ?? appErr, {
+    tags: { where: context.where, code: String(appErr.code) },
+    extra: context.extra,
+  });
   return appErr;
 }
 

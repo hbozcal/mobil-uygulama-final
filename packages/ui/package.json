@@ -10,10 +10,11 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node -e \"process.exit(0)\"",
+    "test": "vitest run",
     "lint": "node -e \"process.exit(0)\""
   },
   "devDependencies": {
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   }
 }

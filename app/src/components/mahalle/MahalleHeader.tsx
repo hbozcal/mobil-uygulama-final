@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { t } from '../../i18n';
 import { colors, radii, spacing, touch } from '../../theme';
 import { AppText } from '../ui';
 
@@ -19,18 +20,20 @@ export function MahalleHeader({
       <View style={styles.chip} accessibilityRole="text">
         <Ionicons name="location" size={14} color={colors.offer} style={{ marginRight: 4 }} />
         <AppText variant="caption" style={styles.chipText}>
-          {mahalleName ? `${mahalleName} · ~${radiusLabel}` : 'Mahalle seçilmedi'}
+          {mahalleName
+            ? t('mahalleHome.chip', { name: mahalleName, radius: radiusLabel })
+            : t('mahalleHome.notSelected')}
         </AppText>
       </View>
       <Pressable
         onPress={() => router.push('/mahalle-sec')}
         hitSlop={8}
         accessibilityRole="button"
-        accessibilityLabel="Mahalle değiştir"
+        accessibilityLabel={t('mahalleHome.changeA11y')}
         style={styles.changeHit}
       >
         <AppText variant="bodyStrong" style={styles.changeText}>
-          Değiştir
+          {t('mahalleHome.change')}
         </AppText>
       </Pressable>
     </View>

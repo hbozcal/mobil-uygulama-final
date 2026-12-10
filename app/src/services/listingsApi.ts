@@ -12,6 +12,8 @@ export type MahalleListingsQuery = {
   type?: ListingType;
   limit?: number;
   offset?: number;
+  /** Virgülle ayrılmış H3 hücreleri — sunucu filtre */
+  cells?: string;
 };
 
 export type MahalleListingsPage = {
@@ -31,6 +33,8 @@ export type CreateListingBody = {
   imageUri?: string | null;
   createdAt?: number;
   updatedAt?: number;
+  h3Index?: string;
+  visibilityRadiusMeters?: number;
 };
 
 export async function listByMahalle(
@@ -43,6 +47,7 @@ export async function listByMahalle(
   if (query.type) params.set('type', query.type);
   if (query.limit != null) params.set('limit', String(query.limit));
   if (query.offset != null) params.set('offset', String(query.offset));
+  if (query.cells?.trim()) params.set('cells', query.cells.trim());
   const qs = params.toString();
   const path = `/v1/mahalle/${encodeURIComponent(mahalleId)}/listings${qs ? `?${qs}` : ''}`;
 

@@ -1,6 +1,7 @@
 import { roundLatLng } from '@komsukapisi/core';
 import * as Location from 'expo-location';
 import { NEIGHBORHOODS } from '../data/neighborhoods';
+import { t } from '../i18n';
 import type { Neighborhood } from '../types';
 
 export type LocationResolveResult =
@@ -22,7 +23,7 @@ export async function resolveNeighborhoodFromDevice(): Promise<LocationResolveRe
     return {
       ok: false,
       reason: 'servicesOff',
-      message: 'Cihazının konum servisi kapalı.',
+      message: t('mahalleSec.locServicesOff'),
     };
   }
 
@@ -37,8 +38,8 @@ export async function resolveNeighborhoodFromDevice(): Promise<LocationResolveRe
         reason: current.canAskAgain === false ? 'deniedForever' : 'denied',
         message:
           current.canAskAgain === false
-            ? "Konum izni kapalı. Ayarlar'dan açabilir veya mahalleni elle seçebilirsin."
-            : 'Konum izni verilmedi. Mahalleni elle seçebilirsin.',
+            ? t('mahalleSec.locDeniedForever')
+            : t('mahalleSec.locDenied'),
       };
     }
   }
@@ -52,7 +53,7 @@ export async function resolveNeighborhoodFromDevice(): Promise<LocationResolveRe
     return {
       ok: false,
       reason: 'timeout',
-      message: 'Mahallen bulunamadı. Tekrar dene veya elle seç.',
+      message: t('mahalleSec.locTimeout'),
     };
   }
 
@@ -72,7 +73,7 @@ export async function resolveNeighborhoodFromDevice(): Promise<LocationResolveRe
     place?.city,
     place?.region,
   ].filter(Boolean) as string[];
-  const placeHint = hintParts.join(' · ') || 'Bilinmeyen konum';
+  const placeHint = hintParts.join(' · ') || t('mahalleSec.locUnknown');
 
   const candidates = [
     place?.district,
@@ -113,6 +114,6 @@ export async function resolveNeighborhoodFromDevice(): Promise<LocationResolveRe
   return {
     ok: false,
     reason: 'noMatch',
-    message: `Konum alındı (${placeHint}) ama listede mahalle eşleşmedi. Elle seç.`,
+    message: t('mahalleSec.locNoMatch', { hint: placeHint }),
   };
 }

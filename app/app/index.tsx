@@ -4,24 +4,25 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, PrimaryButton, Surface } from '../src/components/ui';
 import { useAppBootstrap } from '../src/hooks/useAppBootstrap';
+import { t } from '../src/i18n';
 import { nextOnboardingHref } from '../src/lib/session';
 import { colors, fonts, radii, spacing, touch } from '../src/theme';
 
-const FEATURES = [
+const FEATURE_KEYS = [
   {
     icon: 'color-palette-outline' as const,
-    title: 'İhtiyaç ve teklif ayrı',
-    body: 'Turuncu ihtiyaç · yeşil teklif',
+    titleKey: 'welcome.featureTypeTitle',
+    bodyKey: 'welcome.featureTypeBody',
   },
   {
     icon: 'shield-checkmark-outline' as const,
-    title: 'Numara gizli',
-    body: 'İlan formunda telefon yok',
+    titleKey: 'welcome.featurePhoneTitle',
+    bodyKey: 'welcome.featurePhoneBody',
   },
   {
     icon: 'people-outline' as const,
-    title: 'Mahalle odaklı',
-    body: 'İlanlar yalnız seçtiğin mahalleye düşer',
+    titleKey: 'welcome.featureMahalleTitle',
+    bodyKey: 'welcome.featureMahalleBody',
   },
 ] as const;
 
@@ -32,7 +33,7 @@ export default function SplashGate() {
   if (error) {
     return (
       <View style={[styles.center, { paddingTop: insets.top }]}>
-        <AppText variant="title">Başlatma hatası</AppText>
+        <AppText variant="title">{t('welcome.bootError')}</AppText>
         <AppText variant="caption" style={{ marginTop: 8, textAlign: 'center' }}>
           {error}
         </AppText>
@@ -43,10 +44,10 @@ export default function SplashGate() {
   if (!ready || !session) {
     return (
       <View style={styles.center}>
-        <View style={styles.mark} accessibilityLabel="KomşuKapısı">
+        <View style={styles.mark} accessibilityLabel={t('common.appName')}>
           <AppText style={styles.k}>K</AppText>
         </View>
-        <AppText variant="display">KomşuKapısı</AppText>
+        <AppText variant="display">{t('common.appName')}</AppText>
         <ActivityIndicator color={colors.ink} style={{ marginTop: 20 }} />
       </View>
     );
@@ -65,27 +66,31 @@ export default function SplashGate() {
       ]}
     >
       <View style={styles.hero}>
-        <View style={styles.mark} accessibilityRole="image" accessibilityLabel="KomşuKapısı logo">
+        <View
+          style={styles.mark}
+          accessibilityRole="image"
+          accessibilityLabel={t('welcome.logoA11y')}
+        >
           <AppText style={styles.k}>K</AppText>
         </View>
         <AppText variant="display" style={{ marginTop: spacing.md }}>
-          KomşuKapısı
+          {t('common.appName')}
         </AppText>
         <AppText variant="caption" style={styles.tagline}>
-          Mahallede ihtiyaç ve teklif,{'\n'}WhatsApp’ta kaybolmadan.
+          {t('welcome.tagline')}
         </AppText>
       </View>
 
       <View style={styles.features}>
-        {FEATURES.map((f) => (
-          <Surface key={f.title} style={styles.featureCard}>
+        {FEATURE_KEYS.map((f) => (
+          <Surface key={f.titleKey} style={styles.featureCard}>
             <Ionicons name={f.icon} size={20} color={colors.offer} />
             <View style={{ flex: 1 }}>
               <AppText variant="bodyStrong" style={{ fontSize: 13 }}>
-                {f.title}
+                {t(f.titleKey)}
               </AppText>
               <AppText variant="caption" style={{ marginTop: 2, color: colors.mutedSoft }}>
-                {f.body}
+                {t(f.bodyKey)}
               </AppText>
             </View>
           </Surface>
@@ -94,12 +99,12 @@ export default function SplashGate() {
 
       <View style={styles.footer}>
         <PrimaryButton
-          label="Mahalleye gir"
-          accessibilityHint="Mahalle ana ekranına gider"
+          label={t('welcome.enter')}
+          accessibilityHint={t('welcome.enterHint')}
           onPress={() => router.replace('/(tabs)')}
         />
         <AppText variant="caption" style={styles.hint}>
-          Seçtiğin mahalledeki komşularla paylaşılır
+          {t('welcome.shareHint')}
         </AppText>
       </View>
     </View>

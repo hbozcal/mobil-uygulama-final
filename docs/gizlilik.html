@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KomşuKapısı — Gizlilik Politikası / KVKK</title>
+  <style>
+    :root { color-scheme: light; }
+    body { font-family: system-ui, sans-serif; line-height: 1.55; max-width: 42rem; margin: 2rem auto; padding: 0 1.25rem; color: #1c2b24; }
+    h1 { font-size: 1.5rem; }
+    h2 { font-size: 1.15rem; margin-top: 1.75rem; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+    th, td { border: 1px solid #c9d4cc; padding: 0.45rem 0.55rem; text-align: left; vertical-align: top; }
+    th { background: #f3f6f4; }
+    .meta { color: #5c6d64; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>KomşuKapısı — Gizlilik Politikası / KVKK Aydınlatma</h1>
+  <p class="meta">Son güncelleme: 10 Aralık 2026 · Paket: com.hbozcal.komsukapisi · Veri sorumlusu (prototip): Harun Bozçal</p>
+  <p>6698 sayılı KVKK md. 10 kapsamında aydınlatma metnidir. Telefon numarası ilan ve mesajlarda yayınlanmaz; yalnızca hesap doğrulaması için kullanılır ve kalıcı düz metin olarak saklanmaz.</p>
+
+  <h2>1. Toplanan veriler</h2>
+  <table>
+    <thead><tr><th>Veri</th><th>Amaç</th><th>Nerede</th></tr></thead>
+    <tbody>
+      <tr><td>Görünen ad / oturum kimliği</td><td>İlan yazarı</td><td>Cihaz (+ API)</td></tr>
+      <tr><td>E-posta (doğrulama)</td><td>Hesap güvenliği</td><td>Oturum; ilanda gösterilmez</td></tr>
+      <tr><td>Telefon doğrulama bayrağı</td><td>Hesap doğruluğu</td><td>Yalnızca doğrulandı bayrağı</td></tr>
+      <tr><td>Mahalle / il / ilçe</td><td>İlan filtre</td><td>Cihaz + oturum</td></tr>
+      <tr><td>İlan, yanıt, fotoğraf</td><td>Yardımlaşma</td><td>Cihaz / sync</td></tr>
+      <tr><td>Push token (opsiyonel)</td><td>Yanıt bildirimi</td><td>Cihaz + API</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2. Paylaşım</h2>
+  <p>Veriler satılmaz. Reklam SDK’sı yoktur. Hassas GPS varsayılan kapalıdır; konum verilirse ~100 m yuvarlanır, tam adres saklanmaz.</p>
+
+  <h2>3. Haklar</h2>
+  <p>KVKK md. 11: erişim, düzeltme, silme ve işlemeyi kısıtlama talepleri GitHub deposu üzerinden iletilebilir. Uygulama içi <strong>Verilerimi sil</strong> bu cihazdaki oturum, token ve yerel ilan/taslak/outbox kayıtlarını temizler; sunucu kopyaları için ayrıca talep gerekebilir.</p>
+
+  <h2>4. Afet / acil durum</h2>
+  <p>Afet modu açıldığında mahalle ana sayfasında acil ihtiyaç şablonları gösterilir. Ek konum veya kimlik belgesi toplanmaz; afet ilanları normal gizlilik kurallarına tabidir.</p>
+
+  <h2>5. Kaynak</h2>
+  <p>Kanonik Markdown: <a href="https://github.com/hbozcal/mobil-uygulama-final/blob/master/docs/gizlilik-politikasi.md">docs/gizlilik-politikasi.md</a></p>
+</body>
+</html>

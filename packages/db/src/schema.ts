@@ -16,6 +16,8 @@ export const listings = sqliteTable('listings', {
   imageUri: text('imageUri'),
   createdAt: integer('createdAt').notNull(),
   updatedAt: integer('updatedAt').notNull().default(0),
+  h3Index: text('h3Index'),
+  visibilityRadiusMeters: integer('visibilityRadiusMeters'),
 });
 
 export const drafts = sqliteTable('drafts', {

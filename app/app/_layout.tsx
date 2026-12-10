@@ -11,8 +11,14 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { AppErrorBoundary } from '../src/components/AppErrorBoundary';
+import { UiToastHost } from '../src/components/ui/UiToastHost';
+import { t } from '../src/i18n';
+import { initSentry } from '../src/lib/sentry';
 import { AppProviders } from '../src/providers/AppProviders';
 import { colors, motion, useTheme } from '../src/theme';
+
+// DSN yoksa no-op; AppErrorBoundary → reportSilent → captureException
+initSentry();
 
 function ThemedStatusBar() {
   const { scheme } = useTheme();
@@ -42,26 +48,32 @@ function RootNavigator() {
       >
         <Stack.Screen name="index" options={{ headerShown: false, animation: 'fade' }} />
         <Stack.Screen
+          name="kvkk"
+          options={{ title: t('stack.kvkk'), headerShown: false, animation: 'fade' }}
+        />
+        <Stack.Screen name="gizlilik" options={{ title: t('stack.gizlilik') }} />
+        <Stack.Screen
           name="profil-ad"
-          options={{ title: 'Görünen ad', headerShown: false, animation: 'fade' }}
+          options={{ title: t('stack.profilAd'), headerShown: false, animation: 'fade' }}
         />
         <Stack.Screen
           name="dogrula-email"
-          options={{ title: 'E-posta doğrula', headerShown: false, animation: 'fade' }}
+          options={{ title: t('stack.dogrulaEmail'), headerShown: false, animation: 'fade' }}
         />
         <Stack.Screen
           name="dogrula-telefon"
-          options={{ title: 'Telefon doğrula', headerShown: false, animation: 'fade' }}
+          options={{ title: t('stack.dogrulaTelefon'), headerShown: false, animation: 'fade' }}
         />
         <Stack.Screen
           name="mahalle-sec"
-          options={{ title: 'Mahalle seç', animation: 'slide_from_bottom' }}
+          options={{ title: t('stack.mahalleSec'), animation: 'slide_from_bottom' }}
         />
-        <Stack.Screen name="ilerleme" options={{ title: 'İlerleyiş' }} />
+        <Stack.Screen name="ilerleme" options={{ title: t('stack.ilerleme') }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: 'fade' }} />
-        <Stack.Screen name="ilan/[id]" options={{ title: 'İlan' }} />
-        <Stack.Screen name="ilan/[id]/duzenle" options={{ title: 'İlanı düzenle' }} />
+        <Stack.Screen name="ilan/[id]" options={{ title: t('stack.ilan') }} />
+        <Stack.Screen name="ilan/[id]/duzenle" options={{ title: t('stack.ilanDuzenle') }} />
       </Stack>
+      <UiToastHost />
     </>
   );
 }

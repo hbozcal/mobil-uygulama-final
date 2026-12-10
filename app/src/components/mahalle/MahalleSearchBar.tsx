@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { t } from '../../i18n';
 import { colors, radii, spacing, touch } from '../../theme';
 
 export function MahalleSearchBar({
@@ -18,10 +19,10 @@ export function MahalleSearchBar({
         style={styles.search}
         value={query}
         onChangeText={onChangeQuery}
-        placeholder="İlan veya komşu ara"
+        placeholder={t('mahalleHome.searchPlaceholder')}
         placeholderTextColor={colors.mutedSoft}
         clearButtonMode="while-editing"
-        accessibilityLabel="İlan ara"
+        accessibilityLabel={t('mahalleHome.searchA11y')}
         returnKeyType="search"
       />
       {query.length > 0 ? (
@@ -29,7 +30,7 @@ export function MahalleSearchBar({
           onPress={onClear}
           hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel="Aramayı temizle"
+          accessibilityLabel={t('mahalleHome.clearSearchA11y')}
           style={{ padding: 4 }}
         >
           <Ionicons name="close-circle" size={18} color={colors.mutedSoft} />

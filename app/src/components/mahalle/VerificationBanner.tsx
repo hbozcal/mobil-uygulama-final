@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { t } from '../../i18n';
 import { colors, radii, spacing, touch } from '../../theme';
 import { AppText } from '../ui';
 
@@ -11,19 +12,19 @@ export function VerificationBanner({ onDismiss }: { onDismiss: () => void }) {
         onPress={() => router.push('/mahalle-sec')}
         style={styles.main}
         accessibilityRole="button"
-        accessibilityLabel="Davet kodu gir"
-        accessibilityHint="Mahalle doğrulama ekranını açar"
+        accessibilityLabel={t('mahalleHome.verifyA11y')}
+        accessibilityHint={t('mahalleHome.verifyHint')}
       >
         <Ionicons name="shield-outline" size={16} color={colors.need} />
         <AppText variant="caption" style={styles.text}>
-          Mahallen doğrulanmadı. Davet kodunu gir.
+          {t('mahalleHome.verifyBanner')}
         </AppText>
       </Pressable>
       <Pressable
         onPress={onDismiss}
         style={styles.dismiss}
         accessibilityRole="button"
-        accessibilityLabel="Bannerı kapat"
+        accessibilityLabel={t('mahalleHome.dismissBannerA11y')}
       >
         <Ionicons name="close" size={18} color={colors.need} />
       </Pressable>

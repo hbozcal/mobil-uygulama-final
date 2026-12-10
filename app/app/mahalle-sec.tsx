@@ -4,7 +4,6 @@ import * as Network from 'expo-network';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   StyleSheet,
@@ -12,11 +11,13 @@ import {
   View,
 } from 'react-native';
 import { AppText, PrimaryButton, SecondaryButton } from '../src/components/ui';
+import { ConfirmModal } from '../src/components/ui/ConfirmModal';
 import {
   listCities,
   listDistricts,
   listMahalle,
 } from '../src/data/neighborhoods';
+import { t } from '../src/i18n';
 import { GEO } from '../src/lib/geoPolicy';
 import { resolveNeighborhoodFromDevice } from '../src/lib/locationMahalle';
 import { loadNeighborhoodsWithFallback } from '../src/lib/neighborhoods';
@@ -28,16 +29,20 @@ import {
   updateSession,
 } from '../src/lib/session';
 import { seedIfEmpty } from '../src/repository/listingsRepo';
+import { isDemoInviteCode } from '../src/lib/contactPrivacy';
 import { reportSilent } from '../src/lib/reportError';
 import { getApiBaseUrl } from '../src/services/apiConfig';
 import { verifyNeighborhood } from '../src/services/neighborhoodsApi';
+import { useUiToastStore } from '../src/store/uiToastStore';
 import { colors, elevation, fonts, radii, spacing, touch } from '../src/theme';
 import type { Neighborhood } from '../src/types';
 
 type Step = 'city' | 'district' | 'mahalle' | 'invite';
 
-/** Prototip / ders: API olmasa da bu kodlarla mahalle adımı geçer */
-const DEMO_INVITE_CODES = new Set(['123456', 'DEMO', 'BF3BA0']);
+type FoundConfirm = {
+  neighborhood: Neighborhood;
+  placeHint: string;
+};
 
 /**
  * Sahibinden tarzı: Şehir → İlçe → Mahalle (+ opsiyonel konum / davet kodu).
@@ -55,6 +60,8 @@ export default function MahalleSecScreen() {
   const [busy, setBusy] = useState(false);
   const [gpsBusy, setGpsBusy] = useState(false);
   const [filterQ, setFilterQ] = useState('');
+  const [foundConfirm, setFoundConfirm] = useState<FoundConfirm | null>(null);
+  const toast = useUiToastStore((s) => s.show);
 
   useEffect(() => {
     (async () => {
@@ -158,9 +165,8 @@ export default function MahalleSecScreen() {
 
     setBusy(true);
     try {
-      const demoOk = DEMO_INVITE_CODES.has(code.toUpperCase());
-      // Prototip kodları API beklemeden doğrulanmış say — hub kapalıysa da ilerlensin
-      if (demoOk) {
+      // Demo davet kodları yalnız __DEV__; production’da API doğrulaması zorunlu
+      if (isDemoInviteCode(code)) {
         await finishWithMahalle(picked, true);
         return;
       }
@@ -169,9 +175,8 @@ export default function MahalleSecScreen() {
       const online = !!net.isConnected && net.isInternetReachable !== false;
 
       if (!online || !getApiBaseUrl()) {
-        Alert.alert(
-          'Davet kodu',
-          'Çevrimdışı veya API yok. Prototip için 123456 yaz veya “Kodsuz devam et”.',
+        toast(
+          __DEV__ ? t('mahalleSec.alertOfflineDev') : t('mahalleSec.alertOfflineProd'),
         );
         return;
       }
@@ -190,9 +195,8 @@ export default function MahalleSecScreen() {
         reportSilent(e, { where: 'mahalle-sec.verifyNeighborhood' });
       }
 
-      Alert.alert(
-        'Davet kodu',
-        'Kod geçersiz. Prototip için 123456 yaz veya “Kodsuz devam et”.',
+      toast(
+        __DEV__ ? t('mahalleSec.alertInvalidDev') : t('mahalleSec.alertInvalidProd'),
       );
     } finally {
       setBusy(false);
@@ -214,28 +218,26 @@ export default function MahalleSecScreen() {
     try {
       const result = await resolveNeighborhoodFromDevice();
       if (!result.ok) {
-        Alert.alert('Konum', result.message);
+        toast(result.message || t('mahalleSec.locUnknown'));
         return;
       }
-      Alert.alert(
-        'Mahallen bulundu',
-        `${result.neighborhood.city} / ${result.neighborhood.district} / ${result.neighborhood.name}\nAlgı: ${result.placeHint}\n\nTam adres saklanmaz. Görünürlük ~${GEO.BASE_RADIUS_M / 1000} km (H3 hücre).`,
-        [
-          { text: 'Elle seç', style: 'cancel' },
-          {
-            text: 'Bu mahalle',
-            onPress: () => {
-              setPicked(result.neighborhood);
-              setCity(result.neighborhood.city);
-              setDistrict(result.neighborhood.district);
-              setStep('invite');
-            },
-          },
-        ],
-      );
+      setFoundConfirm({
+        neighborhood: result.neighborhood,
+        placeHint: result.placeHint,
+      });
     } finally {
       setGpsBusy(false);
     }
+  }
+
+  function acceptFoundMahalle() {
+    if (!foundConfirm) return;
+    const n = foundConfirm.neighborhood;
+    setPicked(n);
+    setCity(n.city);
+    setDistrict(n.district);
+    setFoundConfirm(null);
+    setStep('invite');
   }
 
   function goBackStep() {
@@ -256,49 +258,77 @@ export default function MahalleSecScreen() {
     }
   }
 
+  const foundModal = (
+    <ConfirmModal
+      visible={!!foundConfirm}
+      title={t('mahalleSec.foundTitle')}
+      message={
+        foundConfirm
+          ? t('mahalleSec.foundBody', {
+              city: foundConfirm.neighborhood.city,
+              district: foundConfirm.neighborhood.district,
+              name: foundConfirm.neighborhood.name,
+              hint: foundConfirm.placeHint,
+              baseKm: GEO.BASE_RADIUS_M / 1000,
+            })
+          : ''
+      }
+      confirmLabel={t('mahalleSec.foundUse')}
+      cancelLabel={t('mahalleSec.foundManual')}
+      onCancel={() => setFoundConfirm(null)}
+      onConfirm={acceptFoundMahalle}
+    />
+  );
+
   if (step === 'invite' && picked) {
+    const baseKm = GEO.BASE_RADIUS_M / 1000;
+    const expKm = GEO.EXPANDED_RADIUS_M / 1000;
     return (
       <View style={styles.wrap}>
+        {foundModal}
         <Pressable
           onPress={goBackStep}
           hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel="Geri"
+          accessibilityLabel={t('mahalleSec.back')}
           style={styles.backRow}
         >
           <Ionicons name="chevron-back" size={20} color={colors.ink} />
           <AppText variant="bodyStrong" style={{ fontSize: 14 }}>
-            Geri
+            {t('mahalleSec.back')}
           </AppText>
         </Pressable>
         <AppText variant="caption" style={styles.crumb}>
           {picked.city} › {picked.district} › {picked.name}
         </AppText>
         <AppText variant="title" style={{ marginBottom: spacing.sm }}>
-          Davet kodu
+          {t('mahalleSec.inviteTitle')}
         </AppText>
         <AppText variant="caption" style={styles.lead}>
-          İsteğe bağlı. Prototip kod: 123456 — veya kodsuz devam et. Görünürlük ~{GEO.BASE_RADIUS_M / 1000}{' '}
-          km; 48s yanıtsızsa ~{GEO.EXPANDED_RADIUS_M / 1000} km.
+          {__DEV__
+            ? t('mahalleSec.inviteLeadDev', { baseKm, expKm })
+            : t('mahalleSec.inviteLeadProd', { baseKm, expKm })}
         </AppText>
         <TextInput
           style={styles.codeInput}
           value={inviteCode}
           onChangeText={setInviteCode}
-          placeholder="123456 veya boş bırak"
+          placeholder={
+            __DEV__ ? t('mahalleSec.invitePlaceholderDev') : t('mahalleSec.invitePlaceholderProd')
+          }
           placeholderTextColor={colors.mutedSoft}
           autoCapitalize="characters"
           autoCorrect={false}
-          accessibilityLabel="Davet kodu"
+          accessibilityLabel={t('mahalleSec.inviteA11y')}
         />
         <PrimaryButton
-          label={busy ? 'Kaydediliyor…' : 'Doğrula ve devam et'}
+          label={busy ? t('mahalleSec.saving') : t('mahalleSec.verifyContinue')}
           onPress={confirmWithCode}
           disabled={busy}
         />
         <View style={{ marginTop: 10 }}>
           <SecondaryButton
-            label={busy ? '…' : 'Kodsuz devam et'}
+            label={busy ? t('common.busy') : t('mahalleSec.continueWithout')}
             onPress={continueWithoutCode}
           />
         </View>
@@ -308,52 +338,53 @@ export default function MahalleSecScreen() {
 
   const title =
     step === 'city'
-      ? 'Şehir seç'
+      ? t('mahalleSec.pickCity')
       : step === 'district'
-        ? 'İlçe seç'
-        : 'Mahalle seç';
+        ? t('mahalleSec.pickDistrict')
+        : t('mahalleSec.pickMahalle');
 
   const searchPlaceholder =
     step === 'city'
-      ? 'Şehir ara'
+      ? t('mahalleSec.searchCity')
       : step === 'district'
-        ? 'İlçe ara'
-        : 'Mahalle ara';
+        ? t('mahalleSec.searchDistrict')
+        : t('mahalleSec.searchMahalle');
 
   return (
     <View style={styles.wrap}>
+      {foundModal}
       {step !== 'city' ? (
         <Pressable
           onPress={goBackStep}
           hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel="Önceki adım"
+          accessibilityLabel={t('mahalleSec.backA11y')}
           style={styles.backRow}
         >
           <Ionicons name="chevron-back" size={20} color={colors.ink} />
           <AppText variant="bodyStrong" style={{ fontSize: 14 }}>
-            Geri
+            {t('mahalleSec.back')}
           </AppText>
         </Pressable>
       ) : null}
 
       <AppText variant="caption" style={styles.crumb}>
-        {step === 'city' && '1 / 3 · Şehir'}
-        {step === 'district' && `2 / 3 · ${city}`}
-        {step === 'mahalle' && `3 / 3 · ${city} › ${district}`}
+        {step === 'city' && t('mahalleSec.stepCity')}
+        {step === 'district' && t('mahalleSec.stepDistrict', { city: city ?? '' })}
+        {step === 'mahalle' &&
+          t('mahalleSec.stepMahalle', { city: city ?? '', district: district ?? '' })}
       </AppText>
 
       <AppText variant="title" style={{ marginBottom: spacing.sm }}>
         {title}
       </AppText>
       <AppText variant="caption" style={styles.lead}>
-        81 ilin tamamı listelenir. Sahibinden gibi şehir → ilçe → mahalle. Konum yalnız
-        eşleme için; tam adres saklanmaz. Akışta ~{GEO.BASE_RADIUS_M / 1000} km (H3).
+        {t('mahalleSec.pickLead', { baseKm: GEO.BASE_RADIUS_M / 1000 })}
       </AppText>
 
       {step === 'city' ? (
         <PrimaryButton
-          label={gpsBusy ? 'Mahallen bulunuyor…' : 'Konumumu kullan'}
+          label={gpsBusy ? t('mahalleSec.locating') : t('mahalleSec.useLocation')}
           onPress={useDeviceLocation}
           disabled={gpsBusy || loading}
           tone="offer"
@@ -400,7 +431,7 @@ export default function MahalleSecScreen() {
           )}
           ListEmptyComponent={
             <AppText variant="caption" style={styles.empty}>
-              Şehir bulunamadı.
+              {t('mahalleSec.emptyCity')}
             </AppText>
           }
         />
@@ -433,7 +464,7 @@ export default function MahalleSecScreen() {
           )}
           ListEmptyComponent={
             <AppText variant="caption" style={styles.empty}>
-              İlçe bulunamadı.
+              {t('mahalleSec.emptyDistrict')}
             </AppText>
           }
         />
@@ -468,7 +499,7 @@ export default function MahalleSecScreen() {
           )}
           ListEmptyComponent={
             <AppText variant="caption" style={styles.empty}>
-              Mahalle bulunamadı.
+              {t('mahalleSec.emptyMahalle')}
             </AppText>
           }
         />

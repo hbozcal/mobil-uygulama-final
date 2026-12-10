@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { t } from '../i18n';
 import { reportSilent } from '../lib/reportError';
 import { colors, radii, spacing } from '../theme';
 import { AppText } from './ui';
@@ -27,19 +28,19 @@ export class AppErrorBoundary extends Component<Props, State> {
       return (
         <View style={styles.wrap} accessibilityRole="alert">
           <AppText variant="title" style={{ marginBottom: spacing.sm }}>
-            Bir şeyler ters gitti
+            {t('errors.boundaryTitle')}
           </AppText>
           <AppText variant="caption" style={{ marginBottom: spacing.lg, color: colors.muted }}>
-            {this.state.error.message || 'Beklenmeyen hata'}
+            {this.state.error.message || t('errors.boundaryFallback')}
           </AppText>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Yeniden dene"
+            accessibilityLabel={t('errors.boundaryRetry')}
             onPress={() => this.setState({ error: null })}
             style={styles.btn}
           >
             <AppText variant="bodyStrong" style={{ color: colors.white }}>
-              Yeniden dene
+              {t('errors.boundaryRetry')}
             </AppText>
           </Pressable>
         </View>

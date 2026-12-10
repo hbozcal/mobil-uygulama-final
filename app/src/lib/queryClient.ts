@@ -25,3 +25,15 @@ export const listingKeys = {
   ) => ['listings', 'mahalle', mahalleId, filter, q] as const,
   detail: (id: string) => ['listings', 'detail', id] as const,
 };
+
+export const responseKeys = {
+  list: (listingId: string) => ['responses', listingId] as const,
+};
+
+export const outboxKeys = {
+  pendingCount: ['outbox', 'pending-count'] as const,
+};
+
+export const favoriteKeys = {
+  listing: (listingId: string) => ['favorites', 'listing', listingId] as const,
+};

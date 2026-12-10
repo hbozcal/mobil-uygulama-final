@@ -1,5 +1,6 @@
 import * as Network from 'expo-network';
 import { useEffect, useState } from 'react';
+import { t } from '../i18n';
 import { syncBlocksFromServer } from '../lib/blocks';
 import { getDb } from '../lib/db';
 import { reportSilent } from '../lib/reportError';
@@ -49,7 +50,7 @@ export function useAppBootstrap() {
     let alive = true;
     const bootTimeout = setTimeout(() => {
       if (!alive) return;
-      setError((prev) => prev ?? 'Başlatma zaman aşımı — sayfayı yenile.');
+      setError((prev) => prev ?? t('errors.bootTimeout'));
     }, 12000);
 
     (async () => {
@@ -77,7 +78,7 @@ export function useAppBootstrap() {
       } catch (e) {
         if (!alive) return;
         clearTimeout(bootTimeout);
-        setError(e instanceof Error ? e.message : 'Başlatılamadı');
+        setError(e instanceof Error ? e.message : t('errors.bootFailed'));
       }
     })();
     return () => {

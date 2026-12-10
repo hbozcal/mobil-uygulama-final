@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Field, PrimaryButton, Surface } from '../src/components/ui';
+import { t } from '../src/i18n';
 import {
-  DEMO_OTP,
+  getDemoOtpHint,
   isValidEmail,
   otpMatches,
 } from '../src/lib/contactPrivacy';
@@ -54,7 +55,7 @@ export default function DogrulaEmailScreen() {
 
   async function sendCode() {
     if (!isValidEmail(email)) {
-      setError('Geçerli bir e-posta yaz.');
+      setError(t('authEmail.errorInvalid'));
       return;
     }
     setError(null);
@@ -62,7 +63,6 @@ export default function DogrulaEmailScreen() {
     try {
       await updateSession({ email: email.trim().toLowerCase() });
       setSent(true);
-      // Ders prototipi: gerçek SMTP yok; kod sabit DEMO_OTP
     } finally {
       setBusy(false);
     }
@@ -70,7 +70,12 @@ export default function DogrulaEmailScreen() {
 
   async function verify() {
     if (!otpMatches(otp)) {
-      setError(`Kod hatalı. Prototip kodu: ${DEMO_OTP}`);
+      const hint = getDemoOtpHint();
+      setError(
+        hint
+          ? t('authEmail.errorOtpDev', { code: hint })
+          : t('authEmail.errorOtp'),
+      );
       return;
     }
     setError(null);
@@ -86,6 +91,8 @@ export default function DogrulaEmailScreen() {
     }
   }
 
+  const demoHint = getDemoOtpHint();
+
   return (
     <View
       style={[
@@ -98,30 +105,29 @@ export default function DogrulaEmailScreen() {
           <Ionicons name="mail-outline" size={36} color={colors.offer} />
         </View>
         <AppText variant="title" style={{ marginTop: spacing.md, textAlign: 'center' }}>
-          E-posta doğrula
+          {t('authEmail.title')}
         </AppText>
         <AppText variant="caption" style={styles.lead}>
-          Hesabını güvene almak için e-posta zorunlu. E-posta ilanlarda ve mesajlarda
-          komşulara gösterilmez.
+          {t('authEmail.lead')}
         </AppText>
       </View>
 
       <Surface style={styles.form}>
         <Field
-          label="E-posta"
+          label={t('authEmail.label')}
           value={email}
           onChangeText={setEmail}
-          placeholder="ornek@posta.com"
+          placeholder={t('authEmail.placeholder')}
           autoCapitalize="none"
           keyboardType="email-address"
           editable={!sent}
         />
         {sent ? (
           <Field
-            label="Doğrulama kodu"
+            label={t('authEmail.codeLabel')}
             value={otp}
             onChangeText={setOtp}
-            placeholder="6 haneli kod"
+            placeholder={t('authEmail.codePlaceholder')}
             keyboardType="number-pad"
             maxLength={6}
           />
@@ -133,12 +139,18 @@ export default function DogrulaEmailScreen() {
         ) : null}
         {sent ? (
           <AppText variant="caption" style={{ marginBottom: 8, lineHeight: 18 }}>
-            Prototip: gelen kutusu simülasyonu. Kod: {DEMO_OTP}
+            {demoHint
+              ? t('authEmail.hintDev', { code: demoHint })
+              : t('authEmail.hintProd')}
           </AppText>
         ) : null}
         <PrimaryButton
           label={
-            busy ? '…' : sent ? 'Doğrula ve devam et' : 'Kod gönder'
+            busy
+              ? t('common.busy')
+              : sent
+                ? t('authEmail.verify')
+                : t('authEmail.send')
           }
           onPress={sent ? verify : sendCode}
           disabled={busy}

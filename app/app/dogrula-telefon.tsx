@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Field, PrimaryButton, Surface } from '../src/components/ui';
+import { t } from '../src/i18n';
 import {
-  DEMO_OTP,
+  getDemoOtpHint,
   normalizeTrPhone,
   otpMatches,
 } from '../src/lib/contactPrivacy';
@@ -54,13 +55,12 @@ export default function DogrulaTelefonScreen() {
   async function sendCode() {
     const normalized = normalizeTrPhone(phone);
     if (!normalized) {
-      setError('Geçerli bir cep numarası yaz (05xx…).');
+      setError(t('authPhone.errorInvalid'));
       return;
     }
     setError(null);
     setBusy(true);
     try {
-      // Numara disk/SQLite’a yazılmaz — yalnız bileşen state’inde OTP süresi kadar
       setSent(true);
     } finally {
       setBusy(false);
@@ -69,24 +69,30 @@ export default function DogrulaTelefonScreen() {
 
   async function verify() {
     if (!otpMatches(otp)) {
-      setError(`Kod hatalı. Prototip SMS kodu: ${DEMO_OTP}`);
+      const hint = getDemoOtpHint();
+      setError(
+        hint
+          ? t('authPhone.errorOtpDev', { code: hint })
+          : t('authPhone.errorOtp'),
+      );
       return;
     }
     const normalized = normalizeTrPhone(phone);
     if (!normalized) {
-      setError('Numarayı kontrol et.');
+      setError(t('authPhone.errorCheck'));
       return;
     }
     setError(null);
     setBusy(true);
     try {
-      // Yalnızca doğrulandı bayrağı; düz metin numara kalıcı depolanmaz
       const next = await updateSession({ phoneVerified: true });
       router.replace(nextOnboardingHref(next) as Href);
     } finally {
       setBusy(false);
     }
   }
+
+  const demoHint = getDemoOtpHint();
 
   return (
     <View
@@ -100,32 +106,32 @@ export default function DogrulaTelefonScreen() {
           <Ionicons name="call-outline" size={36} color={colors.offer} />
         </View>
         <AppText variant="title" style={{ marginTop: spacing.md, textAlign: 'center' }}>
-          Telefon doğrula
+          {t('authPhone.title')}
         </AppText>
         <AppText variant="caption" style={styles.lead}>
-          Numara yalnızca doğrulama içindir. Mesajlaşmada ve ilanlarda{' '}
+          {t('authPhone.leadBefore')}
           <AppText variant="bodyStrong" style={{ fontSize: 13 }}>
-            kimse kimsenin numarasını göremez
+            {t('authPhone.leadStrong')}
           </AppText>
-          . Yanıtlarda numara yazarsan otomatik gizlenir.
+          {t('authPhone.leadAfter')}
         </AppText>
       </View>
 
       <Surface style={styles.form}>
         <Field
-          label="Cep telefonu (gizli)"
+          label={t('authPhone.label')}
           value={phone}
           onChangeText={setPhone}
-          placeholder="05xx xxx xx xx"
+          placeholder={t('authPhone.placeholder')}
           keyboardType="phone-pad"
           editable={!sent}
         />
         {sent ? (
           <Field
-            label="SMS kodu"
+            label={t('authPhone.codeLabel')}
             value={otp}
             onChangeText={setOtp}
-            placeholder="6 haneli kod"
+            placeholder={t('authPhone.codePlaceholder')}
             keyboardType="number-pad"
             maxLength={6}
           />
@@ -137,11 +143,19 @@ export default function DogrulaTelefonScreen() {
         ) : null}
         {sent ? (
           <AppText variant="caption" style={{ marginBottom: 8, lineHeight: 18 }}>
-            Prototip SMS: kod {DEMO_OTP}. Numaran ekranda ve mesajlarda paylaşılmaz.
+            {demoHint
+              ? t('authPhone.hintDev', { code: demoHint })
+              : t('authPhone.hintProd')}
           </AppText>
         ) : null}
         <PrimaryButton
-          label={busy ? '…' : sent ? 'Doğrula ve devam et' : 'SMS kodu gönder'}
+          label={
+            busy
+              ? t('common.busy')
+              : sent
+                ? t('authPhone.verify')
+                : t('authPhone.send')
+          }
           onPress={sent ? verify : sendCode}
           disabled={busy}
         />

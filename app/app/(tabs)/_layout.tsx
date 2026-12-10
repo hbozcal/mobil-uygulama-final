@@ -4,7 +4,9 @@ import type { ComponentProps } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppBootstrap } from '../../src/hooks/useAppBootstrap';
+import { t } from '../../src/i18n';
 import { nextOnboardingHref } from '../../src/lib/session';
+import { useUiLocale } from '../../src/store/localeStore';
 import { colors, elevation, touch } from '../../src/theme';
 
 /**
@@ -34,6 +36,8 @@ function TabIcon({
 export default function TabsLayout() {
   const { ready, session, error } = useAppBootstrap();
   const insets = useSafeAreaInsets();
+  // Locale değişince tab başlıkları yenilensin
+  useUiLocale((s) => s.locale);
 
   if (error) {
     return (
@@ -91,9 +95,9 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'KomşuKapısı',
-          tabBarLabel: 'Mahalle',
-          tabBarAccessibilityLabel: 'Mahalle',
+          title: t('tabs.homeTitle'),
+          tabBarLabel: t('tabs.mahalle'),
+          tabBarAccessibilityLabel: t('tabs.mahalle'),
           tabBarIcon: ({ focused }) => (
             <TabIcon focused={focused} icon="home-outline" iconFocused="home" />
           ),
@@ -102,9 +106,9 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="ilan-ver"
         options={{
-          title: 'İlan ver',
-          tabBarLabel: 'İlan ver',
-          tabBarAccessibilityLabel: 'İlan ver',
+          title: t('tabs.ilanVer'),
+          tabBarLabel: t('tabs.ilanVer'),
+          tabBarAccessibilityLabel: t('tabs.ilanVer'),
           tabBarIcon: ({ focused }) => (
             <TabIcon
               focused={focused}
@@ -115,11 +119,26 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="gelen-kutusu"
+        options={{
+          title: t('tabs.inbox'),
+          tabBarLabel: t('tabs.inbox'),
+          tabBarAccessibilityLabel: t('tabs.inbox'),
+          tabBarIcon: ({ focused }) => (
+            <TabIcon
+              focused={focused}
+              icon="chatbubbles-outline"
+              iconFocused="chatbubbles"
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="ilanlarim"
         options={{
-          title: 'İlanlarım',
-          tabBarLabel: 'İlanlarım',
-          tabBarAccessibilityLabel: 'İlanlarım',
+          title: t('tabs.ilanlarim'),
+          tabBarLabel: t('tabs.ilanlarim'),
+          tabBarAccessibilityLabel: t('tabs.ilanlarim'),
           tabBarIcon: ({ focused }) => (
             <TabIcon focused={focused} icon="person-outline" iconFocused="person" />
           ),

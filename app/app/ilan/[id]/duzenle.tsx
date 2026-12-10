@@ -1,34 +1,77 @@
-import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useNavigation, usePreventRemove } from '@react-navigation/native';
 import { type Href, Stack, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import {
   ActivityIndicator,
-  Alert,
   Image,
-  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
   View,
 } from 'react-native';
 import { AppText, PrimaryButton, SecondaryButton } from '../../../src/components/ui';
-import { persistPhoto } from '../../../src/lib/photos';
-import { getSession } from '../../../src/lib/session';
+import { ConfirmModal } from '../../../src/components/ui/ConfirmModal';
+import { listingEditIsDirty } from '../../../src/hooks/listingDetailHelpers';
+import { usePhotoPicker } from '../../../src/hooks/usePhotoPicker';
+import { t } from '../../../src/i18n';
+import { toAppError } from '../../../src/lib/errors';
+import { reportSilent } from '../../../src/lib/reportError';
+import {
+  listingEditSchema,
+  type ListingEditFormValues,
+} from '../../../src/schemas/listingDraftSchema';
 import { getListingById, updateListingFields } from '../../../src/repository/listingsRepo';
+import { useSessionStore, useSessionUid } from '../../../src/store/sessionStore';
+import { useUiToastStore } from '../../../src/store/uiToastStore';
 import { colors, radii, spacing, touch } from '../../../src/theme';
 import type { Listing } from '../../../src/types';
 
 export default function IlanDuzenleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const uid = useSessionUid();
+  const sessionHydrated = useSessionStore((s) => s.hydrated);
+  const navigation = useNavigation();
+  const toast = useUiToastStore((s) => s.show);
+
   const [item, setItem] = useState<Listing | null>(null);
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [accessDenied, setAccessDenied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [allowLeave, setAllowLeave] = useState(false);
+  const baselineRef = useRef({ title: '', description: '', photoUri: null as string | null });
+  const pendingNavRef = useRef<{ type: string } | null>(null);
+
+  const {
+    control,
+    watch,
+    reset,
+    handleSubmit,
+  } = useForm<ListingEditFormValues>({
+    resolver: zodResolver(listingEditSchema),
+    defaultValues: { title: '', description: '' },
+  });
+
+  const title = watch('title');
+  const description = watch('description') ?? '';
+
+  const { pickFromGallery, takePhoto, busy: photoBusy } = usePhotoPicker({
+    onPhoto: setPhotoUri,
+  });
+
+  const dirty = item
+    ? listingEditIsDirty(baselineRef.current, {
+        title,
+        description,
+        photoUri,
+      })
+    : false;
 
   useEffect(() => {
+    if (!sessionHydrated) return;
     (async () => {
       if (!id) {
         setLoading(false);
@@ -39,67 +82,75 @@ export default function IlanDuzenleScreen() {
         setLoading(false);
         return;
       }
-      const s = await getSession();
-      if (row.authorId !== s.uid) {
-        Alert.alert('Yetki', 'Yalnızca kendi ilanını düzenleyebilirsin.', [
-          { text: 'Tamam', onPress: () => router.back() },
-        ]);
+      if (!uid || row.authorId !== uid) {
+        setAccessDenied(true);
         setLoading(false);
         return;
       }
       setItem(row);
-      setTitle(row.title);
-      setDescription(row.description);
-      setPhotoUri(row.imageUri ?? null);
+      reset({ title: row.title, description: row.description });
+      const photo = row.imageUri ?? null;
+      setPhotoUri(photo);
+      baselineRef.current = {
+        title: row.title,
+        description: row.description,
+        photoUri: photo,
+      };
       setLoading(false);
     })();
-  }, [id]);
+  }, [id, uid, sessionHydrated, reset]);
 
-  async function pickPhoto() {
-    const gal = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!gal.granted) {
-      Alert.alert('İzin gerekli', 'Galeri izni verin.');
+  usePreventRemove(Boolean(item) && dirty && !busy && !allowLeave, ({ data }) => {
+    pendingNavRef.current = data.action;
+    setDiscardOpen(true);
+  });
+
+  const leaveScreen = useCallback(() => {
+    setAllowLeave(true);
+    setDiscardOpen(false);
+    if (pendingNavRef.current) {
+      navigation.dispatch(pendingNavRef.current);
+      pendingNavRef.current = null;
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.7,
-      exif: false,
-    });
-    if (!result.canceled && result.assets[0]?.uri) {
-      setPhotoUri(await persistPhoto(result.assets[0].uri));
-    }
-  }
+    router.back();
+  }, [navigation]);
 
-  async function onSave() {
+  const onSave = handleSubmit(async (values) => {
     if (!item || !id) return;
-    if (!title.trim()) {
-      Alert.alert('Eksik', 'Başlık zorunlu.');
-      return;
-    }
     setBusy(true);
     try {
-      const s = await getSession();
       const result = await updateListingFields({
         listingId: id,
-        actorId: s.uid,
-        title,
-        description,
+        actorId: uid,
+        title: values.title,
+        description: values.description ?? '',
         imageUri: photoUri,
       });
       if (result.queued) {
-        Alert.alert(
-          'Kaydedildi',
-          'Değişiklikler telefonda saklandı. İnternet gelince diğer komşulara yansır.',
-        );
+        toast(t('listingEdit.toastSavedQueued'));
       }
+      setAllowLeave(true);
       router.replace(`/ilan/${id}` as Href);
     } catch (e) {
-      Alert.alert('Düzenle', e instanceof Error ? e.message : 'İşlem başarısız');
+      const err = toAppError(e);
+      reportSilent(err, { where: 'IlanDuzenle.onSave' });
+      toast(err.message || t('listingEdit.toastSaveFailed'));
     } finally {
       setBusy(false);
     }
-  }
+  }, () => {
+    toast(t('listingEdit.toastTitleRequired'));
+  });
+
+  const onCancel = useCallback(() => {
+    if (dirty && !busy) {
+      pendingNavRef.current = null;
+      setDiscardOpen(true);
+      return;
+    }
+    router.back();
+  }, [dirty, busy]);
 
   if (loading) {
     return (
@@ -109,66 +160,120 @@ export default function IlanDuzenleScreen() {
     );
   }
 
+  if (accessDenied) {
+    return (
+      <View style={styles.center}>
+        <AppText variant="caption" style={{ marginBottom: spacing.md, textAlign: 'center' }}>
+          {t('listingEdit.accessDenied')}
+        </AppText>
+        <SecondaryButton label={t('listingEdit.cancelButton')} onPress={() => router.back()} />
+      </View>
+    );
+  }
+
   if (!item) {
     return (
       <View style={styles.center}>
-        <AppText variant="caption">İlan bulunamadı.</AppText>
+        <AppText variant="caption">{t('listingEdit.notFound')}</AppText>
       </View>
     );
   }
 
   return (
     <>
-      <Stack.Screen options={{ title: 'İlanı düzenle' }} />
+      <Stack.Screen options={{ title: t('listingEdit.screenTitle') }} />
       <ScrollView contentContainerStyle={styles.wrap} style={{ backgroundColor: colors.canvas }}>
         <AppText variant="label" style={styles.label}>
-          Başlık
+          {t('listingEdit.titleLabel')}
         </AppText>
-        <TextInput
-          style={styles.input}
-          value={title}
-          onChangeText={setTitle}
-          placeholder="Kısa başlık"
-          placeholderTextColor={colors.mutedSoft}
-          accessibilityLabel="Başlık"
+        <Controller
+          control={control}
+          name="title"
+          render={({ field: { value, onChange } }) => (
+            <TextInput
+              style={styles.input}
+              value={value}
+              onChangeText={onChange}
+              placeholder={t('listingEdit.titlePlaceholder')}
+              placeholderTextColor={colors.mutedSoft}
+              accessibilityLabel={t('listingEdit.titleLabel')}
+            />
+          )}
         />
         <AppText variant="label" style={styles.label}>
-          Açıklama
+          {t('listingEdit.descriptionLabel')}
         </AppText>
-        <TextInput
-          style={[styles.input, styles.multiline]}
-          value={description}
-          onChangeText={setDescription}
-          placeholder="Komşulara ne lazım?"
-          placeholderTextColor={colors.mutedSoft}
-          multiline
-          accessibilityLabel="Açıklama"
+        <Controller
+          control={control}
+          name="description"
+          render={({ field: { value, onChange } }) => (
+            <TextInput
+              style={[styles.input, styles.multiline]}
+              value={value ?? ''}
+              onChangeText={onChange}
+              placeholder={t('listingEdit.descriptionPlaceholder')}
+              placeholderTextColor={colors.mutedSoft}
+              multiline
+              accessibilityLabel={t('listingEdit.descriptionLabel')}
+            />
+          )}
         />
         {!!photoUri && (
-          <Image source={{ uri: photoUri }} style={styles.photo} accessibilityLabel="Fotoğraf" />
+          <Image
+            source={{ uri: photoUri }}
+            style={styles.photo}
+            accessibilityLabel={t('listingEdit.photoA11y')}
+          />
         )}
-        <Pressable
-          onPress={pickPhoto}
-          style={({ pressed }) => [styles.photoBtn, pressed && { opacity: 0.9 }]}
-          accessibilityRole="button"
-          accessibilityLabel="Fotoğraf seç"
-        >
-          <Ionicons name="image-outline" size={20} color={colors.ink} />
-          <AppText variant="bodyStrong" style={{ fontSize: 14 }}>
-            {photoUri ? 'Fotoğrafı değiştir' : 'Fotoğraf ekle'}
-          </AppText>
-        </Pressable>
+        <View style={styles.row}>
+          <View style={{ flex: 1 }}>
+            <SecondaryButton
+              label={t('ilanVer.cameraButton')}
+              onPress={() => {
+                if (!photoBusy) void takePhoto();
+              }}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <SecondaryButton
+              label={t('ilanVer.galleryButton')}
+              onPress={() => {
+                if (!photoBusy) void pickFromGallery();
+              }}
+            />
+          </View>
+        </View>
         {photoUri ? (
           <SecondaryButton
-            label="Fotoğrafı kaldır"
+            label={t('listingEdit.removePhoto')}
             onPress={() => setPhotoUri(null)}
           />
         ) : null}
         <View style={{ marginTop: spacing.md, gap: 10 }}>
-          <PrimaryButton label={busy ? '…' : 'Kaydet'} onPress={onSave} disabled={busy} />
-          <SecondaryButton label="Vazgeç" onPress={() => router.back()} />
+          <PrimaryButton
+            label={busy ? t('listingEdit.saveBusy') : t('listingEdit.saveButton')}
+            onPress={() => void onSave()}
+            disabled={busy || photoBusy}
+          />
+          <SecondaryButton label={t('listingEdit.cancelButton')} onPress={onCancel} />
         </View>
       </ScrollView>
+
+      <ConfirmModal
+        visible={discardOpen}
+        title={t('listingEdit.unsavedTitle')}
+        message={t('listingEdit.unsavedBody')}
+        confirmLabel={t('listingEdit.unsavedDiscard')}
+        destructive
+        onCancel={() => {
+          setDiscardOpen(false);
+          pendingNavRef.current = null;
+        }}
+        onConfirm={() => {
+          setDiscardOpen(false);
+          leaveScreen();
+        }}
+      />
     </>
   );
 }
@@ -179,9 +284,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.canvas,
+    padding: spacing.lg,
   },
   wrap: { padding: spacing.lg, paddingBottom: 48 },
   label: { color: colors.muted, marginBottom: 6 },
+  row: { flexDirection: 'row', gap: 10, marginBottom: spacing.sm },
   input: {
     minHeight: touch.min,
     backgroundColor: colors.white,
@@ -201,13 +308,6 @@ const styles = StyleSheet.create({
     height: 200,
     borderRadius: radii.lg,
     backgroundColor: colors.line,
-    marginBottom: spacing.sm,
-  },
-  photoBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 12,
     marginBottom: spacing.sm,
   },
 });

@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { t } from '../i18n';
 import { buildAuthHeaders } from '../services/apiClient';
 import { getSnapshot, putSnapshot } from '../services/snapshotApi';
 import { openMahalleSse } from './mahalleSse';
@@ -74,9 +75,9 @@ export function subscribeMahalleSnapshot(
 
 export function getActiveSyncLabel(): string {
   const kind = getSyncBackendKind();
-  if (kind === 'firebase') return 'Cihazlar arası senkron';
-  if (kind === 'http') return 'Mahalle senkronu';
-  return 'Bu cihazda';
+  if (kind === 'firebase') return t('sync.firebase');
+  if (kind === 'http') return t('sync.http');
+  return t('sync.local');
 }
 
 // ─── AsyncStorage ─────────────────────────────────────────────

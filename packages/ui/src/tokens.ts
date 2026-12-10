@@ -36,7 +36,8 @@ export const lightColors: ColorTokens = {
   ink: '#1C2B24',
   onSurface: '#1C2B24',
   muted: '#3F5249',
-  mutedSoft: '#5C6D64',
+  /** İkincil metin — canvas/surface üzerinde ≥4.5:1 (WCAG AA) */
+  mutedSoft: '#4A5A52',
   line: '#C9D4CC',
   need: '#C45C26',
   needBg: '#F8E8DE',
@@ -59,7 +60,8 @@ export const darkColors: ColorTokens = {
   ink: '#E8EEE6',
   onSurface: '#E8EEE6',
   muted: '#A8B5AE',
-  mutedSoft: '#7A8A82',
+  /** İkincil metin — canvas/surface üzerinde ≥4.5:1 (WCAG AA) */
+  mutedSoft: '#96A49B',
   line: '#2F3D36',
   need: '#E07A45',
   needBg: '#3A2418',
