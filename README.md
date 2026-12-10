@@ -17,7 +17,7 @@ WhatsApp / Telegram mahalle gruplarında “matkap lazım”, “merdiven var”
 | Depo | [github.com/hbozcal/mobil-uygulama-final](https://github.com/hbozcal/mobil-uygulama-final) |
 | Figma | [HCI Premium — 6 ekran + prototip](https://www.figma.com/design/5S1tVJ48VMAsR8FPHgC5ZG/Untitled) |
 | Sürüm | `1.0.0` (ders prototipi) |
-| Durum | Hafta 3 çekirdek + kısıt + UI tasarım sistemi · **Play AAB / iç test SS açık** |
+| Durum | Hafta 4 çekirdek 2 + Faz 1–5 · **Kapalı test Alpha Etkin (1.0.1)** · 14 gün opt-in açık |
 
 ---
 
@@ -500,11 +500,14 @@ Otomatik birim test paketi henüz eklenmemiştir (Hafta 5 test planı).
 
 | Belge | İçerik |
 | --- | --- |
-| [docs/Hafta-1-2-3-Birlesik-Rapor.pdf](docs/Hafta-1-2-3-Birlesik-Rapor.pdf) | **Hocaya tek dosya:** Hafta 1–3 birleşik PDF (kapak + 3 rapor) |
-| [docs/hafta-1-2-3-birlesik-rapor.md](docs/hafta-1-2-3-birlesik-rapor.md) | Birleşik rapor özeti (markdown) |
+| [docs/Hafta-1-2-3-4-Birlesik-Rapor.pdf](docs/Hafta-1-2-3-4-Birlesik-Rapor.pdf) | **Hocaya tek dosya:** Hafta 1–4 birleşik PDF (kapak + 4 rapor) |
+| [docs/hafta-1-2-3-4-birlesik-rapor.md](docs/hafta-1-2-3-4-birlesik-rapor.md) | Hafta 1–4 birleşik rapor özeti (markdown) |
+| [docs/Hafta-1-2-3-Birlesik-Rapor.pdf](docs/Hafta-1-2-3-Birlesik-Rapor.pdf) | Hafta 1–3 birleşik PDF (eski paket) |
+| [docs/hafta-1-2-3-birlesik-rapor.md](docs/hafta-1-2-3-birlesik-rapor.md) | Hafta 1–3 birleşik özet |
 | [docs/hafta-1-rapor.md](docs/hafta-1-rapor.md) · [PDF](docs/Hafta-1-Rapor.pdf) | Problem, persona, fikir tablosu, kısıt planı |
 | [docs/hafta-2-rapor.md](docs/hafta-2-rapor.md) · [PDF](docs/Hafta-2-Rapor.pdf) | Wireframe, mimari, rakip, açılış |
 | [docs/hafta-3-rapor.md](docs/hafta-3-rapor.md) · [PDF](docs/Hafta-3-Rapor.pdf) | Çekirdek + kısıt + dil tercihi + Play/imza |
+| [docs/hafta-4-rapor.md](docs/hafta-4-rapor.md) · [PDF](docs/Hafta-4-Rapor.pdf) | Çekirdek 2 + AI sorgulama + kapalı test Alpha |
 | [docs/ai-gunlugu.md](docs/ai-gunlugu.md) | AI günlük tablosu (eski satırlar silinmez) |
 | [docs/hci-shneiderman.md](docs/hci-shneiderman.md) | Shneiderman 8 kural eşlemesi |
 | [docs/ajan-tartisma.md](docs/ajan-tartisma.md) · [hafta3](docs/ajan-tartisma-hafta3.md) | Ajan uzlaşı notları |
@@ -524,8 +527,8 @@ Otomatik birim test paketi henüz eklenmemiştir (Hafta 5 test planı).
 | --- | --- | --- |
 | 1 | Problem, persona, kağıt, Git | Tamam |
 | 2 | HCI, mimari, Figma, açılış | Tamam |
-| 3 | Çekirdek özellik 1 + kısıt + Play yolu + UI DS | Kod/kanıt/UI tamam · **AAB/Play SS açık** |
-| 4 | Çekirdek özellik 2 + AI kod sorgulama | Planlı |
+| 3 | Çekirdek özellik 1 + kısıt + Play yolu + UI DS | Tamam |
+| 4 | Çekirdek özellik 2 + AI kod sorgulama + kapalı test | Tamam · **Alpha 1.0.1 Etkin** · opt-in/14g açık |
 | 5 | Test planı, mağaza sayfası, ASO | Planlı |
 | 6 | Kod donması, final paket, savunma | Planlı |
 
@@ -533,11 +536,11 @@ Otomatik birim test paketi henüz eklenmemiştir (Hafta 5 test planı).
 
 ## Bilinen sınırlar
 
-- Mesajlaşma ekranı Figma’da var; **uygulamada henüz yok** (çekirdek 2).  
-- Cihazlar arası sync: `backend/` HTTP hub veya Firebase (`docs/backend-sync.md`).  
+- Ayrı sohbet odası yok; yanıt ilan detayında (çekirdek 2 ürün kararı).  
+- Cihazlar arası sync: `backend/` HTTP hub (`docs/backend-sync.md`).  
 - Konum servisi kapalı varsayılan; mahalle manuel seçilir.  
-- Play Store canlı yayın yok; iç test AAB bekleniyor.  
-- Windows’ta yerel release bundle kırılgan; EAS tercih edilir.  
+- Play kapalı test Alpha **Etkin (1.0.1)**; üretim için ≥12 opt-in × 14 gün.  
+- Windows’ta yerel release bundle kırılgan; AAB CI / EAS tercih edilir.  
 - iOS hedefi yapılandırılmış (`bundleIdentifier`) ama ders odağı Android.
 
 ---

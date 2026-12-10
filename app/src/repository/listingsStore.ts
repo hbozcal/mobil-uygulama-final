@@ -81,6 +81,10 @@ export async function getListingRow(id: string): Promise<Listing | null> {
 
 export async function deleteListingRow(id: string) {
   const db = await getDb();
-  await db.runAsync(`DELETE FROM responses WHERE listingId = ?`, [id]);
-  await db.runAsync(`DELETE FROM listings WHERE id = ?`, [id]);
+  const write = async () => {
+    await db.runAsync(`DELETE FROM responses WHERE listingId = ?`, [id]);
+    await db.runAsync(`DELETE FROM listings WHERE id = ?`, [id]);
+  };
+  if (db.withTransactionAsync) await db.withTransactionAsync(write);
+  else await write();
 }

@@ -2,8 +2,10 @@ export {
   getApiBaseUrl,
   getEffectiveApiBaseUrl,
   isApiConfigured,
+  validateApiConfigOrThrow,
 } from './apiConfig';
-export { apiFetch, type ApiFetchOptions } from './apiClient';
+export { apiFetch, apiFetchForm, buildAuthHeaders, type ApiFetchOptions } from './apiClient';
+export * as apiSchemas from './schemas';
 export * from './sessionApi';
 export * from './neighborhoodsApi';
 export * from './reportsApi';
@@ -34,4 +36,3 @@ export {
   isLocalMediaUri,
   type MediaUploadResult,
 } from './mediaApi';
-export { buildAuthHeaders, apiFetchForm } from './apiClient';

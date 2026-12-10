@@ -1,4 +1,5 @@
 import { getDb } from '../lib/db';
+import { reportSilent } from '../lib/reportError';
 import { canTransition, mergeStatus, normalizeStatus } from '../lib/status';
 import type {
   Draft,
@@ -192,6 +193,7 @@ export async function publishListing(input: {
     createdAt: now,
     updatedAt: now,
   };
+  // Tek doğruluk: yerel + outbox (idempotencyKey = listing id); remote flushOutbox/sync ile
   await upsertListing(item);
   await enqueueOutbox('upsert_listing', item);
   if (online) {
@@ -207,8 +209,9 @@ export async function publishListing(input: {
         createdAt: item.createdAt,
         updatedAt: item.updatedAt,
       });
-    } catch {
-      // sqlite kaynak; sonraki syncMahalle düzeltir
+      // Uzak başarı → aynı anahtarlı outbox satırını işaretlemek için sync flush
+    } catch (e) {
+      reportSilent(e, { where: 'listingsRepo.publish.remote' });
     }
     await syncMahalle(item.mahalleId);
   }
@@ -295,8 +298,8 @@ export async function respondToListing(input: {
         createdAt: response.createdAt,
         updatedAt: response.updatedAt,
       });
-    } catch {
-      // outbox + snapshot senkronu
+    } catch (e) {
+      reportSilent(e, { where: 'listingsRepo.update.remote' });
     }
     await syncMahalle(listing.mahalleId);
   }
@@ -351,8 +354,8 @@ export async function updateListingFields(input: {
         description: updated.description,
         imageUri: updated.imageUri,
       });
-    } catch {
-      // outbox + snapshot senkronu
+    } catch (e) {
+      reportSilent(e, { where: 'listingsRepo.patch.remote' });
     }
     await syncMahalle(updated.mahalleId);
   }
@@ -380,8 +383,8 @@ export async function withdrawListing(
 
   try {
     await listingsApi.remove(listingId);
-  } catch {
-    // snapshot push ile uzak kopya güncellenir
+  } catch (e) {
+    reportSilent(e, { where: 'listingsRepo.remove.remote' });
   }
   await syncMahalle(row.mahalleId);
   return { queued: false };
@@ -460,8 +463,8 @@ async function setStatus(
   if (await isOnline()) {
     try {
       await listingsApi.patchStatus(listingId, { status: next, actorId });
-    } catch {
-      // outbox + snapshot senkronu
+    } catch (e) {
+      reportSilent(e, { where: 'listingsRepo.patch.remote' });
     }
     await syncMahalle(updated.mahalleId);
   }

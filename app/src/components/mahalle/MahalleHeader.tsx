@@ -1,0 +1,59 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { colors, radii, spacing, touch } from '../../theme';
+import { AppText } from '../ui';
+
+export function MahalleHeader({
+  mahalleName,
+  browseRadiusM,
+}: {
+  mahalleName: string;
+  browseRadiusM: number;
+}) {
+  const radiusLabel =
+    browseRadiusM >= 1000 ? `${browseRadiusM / 1000} km` : `${browseRadiusM} m`;
+
+  return (
+    <View style={styles.headerRow}>
+      <View style={styles.chip} accessibilityRole="text">
+        <Ionicons name="location" size={14} color={colors.offer} style={{ marginRight: 4 }} />
+        <AppText variant="caption" style={styles.chipText}>
+          {mahalleName ? `${mahalleName} · ~${radiusLabel}` : 'Mahalle seçilmedi'}
+        </AppText>
+      </View>
+      <Pressable
+        onPress={() => router.push('/mahalle-sec')}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Mahalle değiştir"
+        style={styles.changeHit}
+      >
+        <AppText variant="bodyStrong" style={styles.changeText}>
+          Değiştir
+        </AppText>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  headerRow: {
+    marginHorizontal: spacing.md,
+    marginTop: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.offerBg,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radii.md,
+  },
+  chipText: { color: colors.offer, fontFamily: 'Inter_600SemiBold' },
+  changeHit: { minHeight: touch.min, justifyContent: 'center', paddingHorizontal: 4 },
+  changeText: { fontSize: 13, color: colors.ink },
+});

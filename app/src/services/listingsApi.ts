@@ -1,6 +1,10 @@
-import { apiFetch } from './apiClient';
-import { normalizeStatus } from '../lib/status';
 import type { Listing, ListingStatus, ListingType } from '../types';
+import { apiFetch } from './apiClient';
+import {
+  emptyOkSchema,
+  listingSchema,
+  mahalleListingsResponseSchema,
+} from './schemas';
 
 export type MahalleListingsQuery = {
   status?: ListingStatus | 'active';
@@ -16,10 +20,6 @@ export type MahalleListingsPage = {
   limit: number;
   offset: number;
 };
-
-function mapListingRow(raw: Listing): Listing {
-  return { ...raw, status: normalizeStatus(raw.status) };
-}
 
 export type CreateListingBody = {
   id?: string;
@@ -46,29 +46,30 @@ export async function listByMahalle(
   const qs = params.toString();
   const path = `/v1/mahalle/${encodeURIComponent(mahalleId)}/listings${qs ? `?${qs}` : ''}`;
 
-  const data = await apiFetch<Listing[] | MahalleListingsPage>(path);
+  const data = await apiFetch(path, { schema: mahalleListingsResponseSchema });
   if (Array.isArray(data)) {
-    const items = data.map(mapListingRow);
-    return { items, total: items.length, limit: items.length, offset: 0 };
+    return { items: data, total: data.length, limit: data.length, offset: 0 };
   }
-  const items = (data.items ?? []).map(mapListingRow);
   return {
-    items,
-    total: data.total ?? items.length,
-    limit: data.limit ?? items.length,
+    items: data.items,
+    total: data.total,
+    limit: data.limit,
     offset: data.offset ?? query.offset ?? 0,
   };
 }
 
 export async function create(mahalleId: string, body: CreateListingBody): Promise<Listing> {
-  return apiFetch<Listing>(`/v1/mahalle/${encodeURIComponent(mahalleId)}/listings`, {
+  return apiFetch(`/v1/mahalle/${encodeURIComponent(mahalleId)}/listings`, {
     method: 'POST',
     body,
+    schema: listingSchema,
   });
 }
 
 export async function getById(listingId: string): Promise<Listing> {
-  return apiFetch<Listing>(`/v1/listings/${encodeURIComponent(listingId)}`);
+  return apiFetch(`/v1/listings/${encodeURIComponent(listingId)}`, {
+    schema: listingSchema,
+  });
 }
 
 export type PatchListingBody = {
@@ -79,13 +80,11 @@ export type PatchListingBody = {
   imageUri?: string | null;
 };
 
-export async function patch(
-  listingId: string,
-  body: PatchListingBody,
-): Promise<Listing> {
-  return apiFetch<Listing>(`/v1/listings/${encodeURIComponent(listingId)}`, {
+export async function patch(listingId: string, body: PatchListingBody): Promise<Listing> {
+  return apiFetch(`/v1/listings/${encodeURIComponent(listingId)}`, {
     method: 'PATCH',
     body,
+    schema: listingSchema,
   });
 }
 
@@ -104,7 +103,8 @@ export async function patchFields(
 }
 
 export async function remove(listingId: string): Promise<void> {
-  await apiFetch<void>(`/v1/listings/${encodeURIComponent(listingId)}`, {
+  await apiFetch(`/v1/listings/${encodeURIComponent(listingId)}`, {
     method: 'DELETE',
+    schema: emptyOkSchema,
   });
 }

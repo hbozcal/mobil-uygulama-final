@@ -1,0 +1,64 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { colors, radii, spacing, touch } from '../../theme';
+
+export function MahalleSearchBar({
+  query,
+  onChangeQuery,
+  onClear,
+}: {
+  query: string;
+  onChangeQuery: (q: string) => void;
+  onClear: () => void;
+}) {
+  return (
+    <View style={styles.searchWrap}>
+      <Ionicons name="search" size={18} color={colors.mutedSoft} style={styles.searchIcon} />
+      <TextInput
+        style={styles.search}
+        value={query}
+        onChangeText={onChangeQuery}
+        placeholder="İlan veya komşu ara"
+        placeholderTextColor={colors.mutedSoft}
+        clearButtonMode="while-editing"
+        accessibilityLabel="İlan ara"
+        returnKeyType="search"
+      />
+      {query.length > 0 ? (
+        <Pressable
+          onPress={onClear}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Aramayı temizle"
+          style={{ padding: 4 }}
+        >
+          <Ionicons name="close-circle" size={18} color={colors.mutedSoft} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  searchWrap: {
+    marginHorizontal: spacing.md,
+    marginTop: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radii.md,
+    minHeight: touch.min,
+    paddingHorizontal: 12,
+  },
+  searchIcon: { marginRight: 8 },
+  search: {
+    flex: 1,
+    minHeight: touch.min - 2,
+    paddingVertical: 10,
+    color: colors.ink,
+    fontFamily: 'Inter_400Regular',
+    fontSize: 15,
+  },
+});

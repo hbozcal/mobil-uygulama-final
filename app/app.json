@@ -5,7 +5,7 @@
     "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "scheme": "komsukapisi",
     "splash": {
       "image": "./assets/splash-icon.png",
@@ -19,6 +19,7 @@
       "infoPlist": {
         "NSCameraUsageDescription": "İlan fotoğrafı eklemek için kamera kullanılır.",
         "NSPhotoLibraryUsageDescription": "İlan fotoğrafı seçmek için galeri kullanılır.",
+        "NSLocationWhenInUseUsageDescription": "Konumunu yalnızca mahallendeki ilanları göstermek için kullanırız. Tam adresin kimseyle paylaşılmaz.",
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         }
@@ -37,7 +38,9 @@
       "permissions": [
         "CAMERA",
         "INTERNET",
-        "ACCESS_NETWORK_STATE"
+        "ACCESS_NETWORK_STATE",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
       ],
       "blockedPermissions": [
         "android.permission.READ_MEDIA_IMAGES",
@@ -61,7 +64,16 @@
           "cameraPermission": "İlan fotoğrafı çekmek için kamera erişimi gerekir."
         }
       ],
-      "expo-font"
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Konumunu yalnızca mahallendeki ilanları göstermek için kullanırız. Tam adresin kimseyle paylaşılmaz.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ],
+      "expo-font",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true

@@ -1,17 +1,36 @@
 import * as FileSystem from 'expo-file-system/legacy';
+import * as ImageManipulator from 'expo-image-manipulator';
+import { reportSilent } from './reportError';
 
-/** Kamera/galeri URI'sini uygulama belgelerine kopyalar (offline taslak için kalıcı). */
+/**
+ * JPEG’e yeniden kodlayarak EXIF (GPS vb.) şeridini kaldırır.
+ * Manipülasyon başarısızsa orijinal URI döner (offline taslak bozulmasın).
+ */
+export async function stripExif(uri: string): Promise<string> {
+  try {
+    const result = await ImageManipulator.manipulateAsync(uri, [], {
+      compress: 0.85,
+      format: ImageManipulator.SaveFormat.JPEG,
+    });
+    return result.uri;
+  } catch (e) {
+    reportSilent(e, { where: 'photos.stripExif' });
+    return uri;
+  }
+}
+
+/** Kamera/galeri URI'sini EXIF’siz JPEG olarak uygulama belgelerine yazar. */
 export async function persistPhoto(uri: string): Promise<string> {
+  const clean = await stripExif(uri);
   const base = FileSystem.documentDirectory;
-  if (!base) return uri;
+  if (!base) return clean;
 
   const dir = `${base}listing-photos/`;
   const info = await FileSystem.getInfoAsync(dir);
   if (!info.exists) {
     await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
   }
-  const ext = uri.split('.').pop()?.split('?')[0] || 'jpg';
-  const dest = `${dir}${Date.now().toString(36)}.${ext}`;
-  await FileSystem.copyAsync({ from: uri, to: dest });
+  const dest = `${dir}${Date.now().toString(36)}.jpg`;
+  await FileSystem.copyAsync({ from: clean, to: dest });
   return dest;
 }

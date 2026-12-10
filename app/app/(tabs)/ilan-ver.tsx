@@ -48,6 +48,17 @@ export default function IlanVerScreen() {
     })();
   }, []);
 
+  /** Yeni yazımda eski başarı mesajını gizle — yalnızca yayın sonrası gösterilir */
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  function clearToastOnEdit() {
+    if (toast) setToast(null);
+  }
+
   async function persistDraft(pendingPublish = 0) {
     const saved = await saveDraft({
       localId: draftId,
@@ -73,6 +84,7 @@ export default function IlanVerScreen() {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 0.7,
+      exif: false,
     });
     if (!result.canceled && result.assets[0]?.uri) {
       setPhotoUri(await persistPhoto(result.assets[0].uri));
@@ -85,7 +97,7 @@ export default function IlanVerScreen() {
       Alert.alert('Kamera izni', 'Fotoğraf çekmek için kamera izni gerekir.');
       return;
     }
-    const result = await ImagePicker.launchCameraAsync({ quality: 0.7 });
+    const result = await ImagePicker.launchCameraAsync({ quality: 0.7, exif: false });
     if (!result.canceled && result.assets[0]?.uri) {
       setPhotoUri(await persistPhoto(result.assets[0].uri));
     }
@@ -129,7 +141,7 @@ export default function IlanVerScreen() {
       setDescription('');
       setPhotoUri(null);
       setDraftId(undefined);
-      setToast('İlanın mahallene düştü.');
+      setToast('Yayınlandı');
     } finally {
       setBusy(false);
     }
@@ -160,7 +172,10 @@ export default function IlanVerScreen() {
           return (
             <Pressable
               key={t}
-              onPress={() => setType(t)}
+              onPress={() => {
+                clearToastOnEdit();
+                setType(t);
+              }}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               accessibilityLabel={t === 'need' ? 'İhtiyaç' : 'Teklif'}
@@ -192,7 +207,10 @@ export default function IlanVerScreen() {
       <TextInput
         style={styles.input}
         value={title}
-        onChangeText={setTitle}
+        onChangeText={(v) => {
+          clearToastOnEdit();
+          setTitle(v);
+        }}
         onBlur={() => persistDraft(0)}
         placeholder="Örn. Matkap lazım bugün"
         placeholderTextColor={colors.mutedSoft}
@@ -205,7 +223,10 @@ export default function IlanVerScreen() {
       <TextInput
         style={[styles.input, styles.area]}
         value={description}
-        onChangeText={setDescription}
+        onChangeText={(v) => {
+          clearToastOnEdit();
+          setDescription(v);
+        }}
         onBlur={() => persistDraft(0)}
         placeholder="Kısa not — telefon numarası yazma"
         placeholderTextColor={colors.mutedSoft}

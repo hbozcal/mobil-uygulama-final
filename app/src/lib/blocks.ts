@@ -1,7 +1,8 @@
-import { metaGet, metaSet } from './db';
 import * as blocksApi from '../services/blocksApi';
 import { isOnline } from '../repository/syncRepo';
 import { getApiBaseUrl } from '../services/apiConfig';
+import { metaGet, metaSet } from './db';
+import { reportSilent } from './reportError';
 
 const KEY = 'blocked_uids_v1';
 
@@ -11,7 +12,8 @@ export async function getBlockedUidSet(): Promise<Set<string>> {
   try {
     const arr = JSON.parse(raw) as string[];
     return new Set(Array.isArray(arr) ? arr : []);
-  } catch {
+  } catch (e) {
+    reportSilent(e, { where: 'blocks.getBlockedUidSet' });
     return new Set();
   }
 }
@@ -31,8 +33,8 @@ export async function syncBlocksFromServer(): Promise<void> {
   try {
     const rows = await blocksApi.listBlocks();
     await persistBlockedUids(rows.map((r) => r.blockedUid));
-  } catch {
-    // yerel liste kalır
+  } catch (e) {
+    reportSilent(e, { where: 'blocks.syncBlocksFromServer' });
   }
 }
 
@@ -42,8 +44,8 @@ export async function blockUser(blockedUid: string): Promise<void> {
     try {
       await blocksApi.blockUser(blockedUid);
       await syncBlocksFromServer();
-    } catch {
-      // yerel engel geçerli; sunucu sonra senkron
+    } catch (e) {
+      reportSilent(e, { where: 'blocks.blockUser.remote' });
     }
   }
 }

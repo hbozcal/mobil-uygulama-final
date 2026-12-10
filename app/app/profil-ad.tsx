@@ -4,7 +4,12 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Field, PrimaryButton, Surface } from '../src/components/ui';
-import { getSession, needsDisplayNameSetup, updateSession } from '../src/lib/session';
+import {
+  getSession,
+  needsDisplayNameSetup,
+  nextOnboardingHref,
+  updateSession,
+} from '../src/lib/session';
 import { colors, radii, spacing } from '../src/theme';
 import type { Session } from '../src/types';
 
@@ -26,9 +31,7 @@ export default function ProfilAdScreen() {
   }, []);
 
   if (session && !needsDisplayNameSetup(session)) {
-    return (
-      <Redirect href={(session.mahalleId ? '/(tabs)' : '/mahalle-sec') as Href} />
-    );
+    return <Redirect href={nextOnboardingHref(session) as Href} />;
   }
 
   if (!session) {
@@ -52,11 +55,7 @@ export default function ProfilAdScreen() {
         displayName: trimmed,
         displayNameSet: true,
       });
-      if (next.mahalleId) {
-        router.replace('/(tabs)');
-      } else {
-        router.replace('/mahalle-sec');
-      }
+      router.replace(nextOnboardingHref(next) as Href);
     } finally {
       setBusy(false);
     }
@@ -77,7 +76,8 @@ export default function ProfilAdScreen() {
           Komşular seni nasıl görsün?
         </AppText>
         <AppText variant="caption" style={styles.lead}>
-          İlanlarda görünen adın. Telefon numarası istemiyoruz.
+          İlanlarda görünen adın. Sonraki adımda e-posta ve telefon doğrulanır; numara
+          mesajlaşmada asla görünmez.
         </AppText>
       </View>
 

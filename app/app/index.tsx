@@ -4,8 +4,8 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, PrimaryButton, Surface } from '../src/components/ui';
 import { useAppBootstrap } from '../src/hooks/useAppBootstrap';
-import { needsDisplayNameSetup } from '../src/lib/session';
-import { colors, radii, spacing, touch } from '../src/theme';
+import { nextOnboardingHref } from '../src/lib/session';
+import { colors, fonts, radii, spacing, touch } from '../src/theme';
 
 const FEATURES = [
   {
@@ -52,12 +52,9 @@ export default function SplashGate() {
     );
   }
 
-  if (needsDisplayNameSetup(session)) {
-    return <Redirect href={'/profil-ad' as Href} />;
-  }
-
-  if (!session.mahalleId) {
-    return <Redirect href="/mahalle-sec" />;
+  const next = nextOnboardingHref(session);
+  if (next !== '/(tabs)') {
+    return <Redirect href={next as Href} />;
   }
 
   return (
@@ -102,7 +99,7 @@ export default function SplashGate() {
           onPress={() => router.replace('/(tabs)')}
         />
         <AppText variant="caption" style={styles.hint}>
-          Mahallen ~1 km civarı komşularla paylaşılır
+          Seçtiğin mahalledeki komşularla paylaşılır
         </AppText>
       </View>
     </View>
@@ -135,7 +132,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   k: {
-    fontFamily: 'Inter_700Bold',
+    fontFamily: fonts.bold,
     fontSize: 36,
     color: colors.ink,
     lineHeight: 40,

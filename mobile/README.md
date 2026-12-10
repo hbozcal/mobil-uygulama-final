@@ -1,5 +1,9 @@
 # KomşuKapısı — `mobile/` istemcisi
 
+> **Deprecated (2026-12-10).** Kanonik uygulama **`../app/`** (`com.hbozcal.komsukapisi`, Play Alpha 1.0.1).  
+> Karar: [`docs/adr/0001-canonical-app.md`](../docs/adr/0001-canonical-app.md).  
+> Bu ağaç salt referans; yeni özellik ve release yalnızca `app/` üzerinde.
+
 Expo SDK 58 + Expo Router. Mahalle içi ilan/yanıt akışı; veri `backend/` HTTP API (`/v1`) üzerinden senkronize edilir.
 
 Detaylı sıfırdan kurulum notları: [`docs/mobil-sifirdan.md`](docs/mobil-sifirdan.md).

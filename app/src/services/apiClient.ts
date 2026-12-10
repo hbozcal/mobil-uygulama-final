@@ -1,21 +1,44 @@
+import { z } from 'zod';
+import { ApiError, type AppErrorCode, NetworkError } from '../lib/errors';
 import { getEffectiveApiBaseUrl } from './apiConfig';
 
-export type ApiFetchOptions = {
+export type ApiFetchOptions<S extends z.ZodTypeAny = z.ZodTypeAny> = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  /** JSON nesnesi veya FormData (multipart) */
   body?: unknown;
   headers?: Record<string, string>;
   timeoutMs?: number;
-  /** Varsayılan: mutating isteklerde Bearer gönder; GET’te hayır. */
+  /** Varsayılan: mutating isteklerde Bearer; GET’te hayır. */
   auth?: boolean;
+  /** Yanıt Zod şeması — parse başarısızsa INVALID_RESPONSE */
+  schema: S;
 };
 
-const DEFAULT_TIMEOUT_MS = 12_000;
+const DEFAULT_TIMEOUT_MS = 15_000;
 
 const MUTATING = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
 function wantsAuth(method: string, auth?: boolean): boolean {
   if (auth !== undefined) return auth;
   return MUTATING.has(method);
+}
+
+function statusToCode(status: number): AppErrorCode {
+  if (status === 401) return 'UNAUTHORIZED';
+  if (status === 403) return 'FORBIDDEN';
+  if (status === 404) return 'NOT_FOUND';
+  if (status === 409) return 'CONFLICT';
+  if (status === 408 || status === 429) return 'TIMEOUT';
+  if (status >= 500) return 'SERVER';
+  return 'SERVER';
+}
+
+function errorMessageFromBody(data: unknown, fallback: string): string {
+  if (data && typeof data === 'object' && 'error' in data) {
+    const err = (data as { error: unknown }).error;
+    if (typeof err === 'string' && err.trim()) return err;
+  }
+  return fallback;
 }
 
 export async function buildAuthHeaders(): Promise<Record<string, string>> {
@@ -25,15 +48,50 @@ export async function buildAuthHeaders(): Promise<Record<string, string>> {
   return { Authorization: `Bearer ${session.token}` };
 }
 
-export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+function parseJsonBody(text: string, resOk: boolean, status: number): unknown {
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch (cause) {
+    if (!resOk) {
+      throw new ApiError(statusToCode(status), status, { raw: text }, cause, text || `HTTP ${status}`);
+    }
+    throw new ApiError('INVALID_RESPONSE', status, { raw: text }, cause, 'Geçersiz JSON yanıtı');
+  }
+}
+
+function parseWithSchema<S extends z.ZodTypeAny>(
+  schema: S,
+  data: unknown,
+  status: number,
+): z.infer<S> {
+  const parsed = schema.safeParse(data);
+  if (!parsed.success) {
+    throw new ApiError(
+      'INVALID_RESPONSE',
+      status,
+      { issues: parsed.error.issues },
+      parsed.error,
+      'API yanıtı şemaya uymuyor',
+    );
+  }
+  return parsed.data;
+}
+
+/**
+ * Tek HTTP istemcisi: JSON veya FormData gövde, timeout, auth, Zod doğrulama.
+ */
+export async function apiFetch<S extends z.ZodTypeAny>(
+  path: string,
+  options: ApiFetchOptions<S>,
+): Promise<z.infer<S>> {
   const base = getEffectiveApiBaseUrl();
   const url = path.startsWith('http') ? path : `${base}${path.startsWith('/') ? path : `/${path}`}`;
   const method = options.method ?? 'GET';
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData;
 
-  const authHeaders = wantsAuth(method, options.auth)
-    ? await buildAuthHeaders()
-    : {};
+  const authHeaders = wantsAuth(method, options.auth) ? await buildAuthHeaders() : {};
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -43,42 +101,35 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
       method,
       headers: {
         Accept: 'application/json',
-        ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
         ...authHeaders,
         ...options.headers,
       },
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body:
+        options.body === undefined
+          ? undefined
+          : isForm
+            ? (options.body as FormData)
+            : JSON.stringify(options.body),
       signal: controller.signal,
     });
 
     const text = await res.text();
-    let data: unknown = null;
-    if (text) {
-      try {
-        data = JSON.parse(text);
-      } catch {
-        if (!res.ok) {
-          throw new Error(text || `HTTP ${res.status}`);
-        }
-        throw new Error('Geçersiz JSON yanıtı');
-      }
-    }
+    const data = parseJsonBody(text, res.ok, res.status);
 
     if (!res.ok) {
-      const msg =
-        data &&
-        typeof data === 'object' &&
-        'error' in data &&
-        typeof (data as { error: unknown }).error === 'string'
-          ? (data as { error: string }).error
-          : `HTTP ${res.status}`;
-      throw new Error(msg);
+      const msg = errorMessageFromBody(data, `HTTP ${res.status}`);
+      throw new ApiError(statusToCode(res.status), res.status, data, undefined, msg);
     }
 
-    return data as T;
+    return parseWithSchema(options.schema, data, res.status);
   } catch (e) {
+    if (e instanceof ApiError) throw e;
     if (e instanceof Error && e.name === 'AbortError') {
-      throw new Error('İstek zaman aşımı');
+      throw new ApiError('TIMEOUT', undefined, undefined, e, 'İstek zaman aşımı');
+    }
+    if (e instanceof TypeError) {
+      throw new NetworkError(e);
     }
     throw e;
   } finally {
@@ -86,63 +137,17 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   }
 }
 
-/** multipart/form-data — Content-Type fetch tarafından boundary ile set edilir. */
-export async function apiFetchForm<T>(
+/** @deprecated apiFetch({ body: form, schema }) kullan — geriye dönük sarmalayıcı */
+export async function apiFetchForm<S extends z.ZodTypeAny>(
   path: string,
   form: FormData,
-  options: { timeoutMs?: number; auth?: boolean } = {},
-): Promise<T> {
-  const base = getEffectiveApiBaseUrl();
-  const url = path.startsWith('http') ? path : `${base}${path.startsWith('/') ? path : `/${path}`}`;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const auth = options.auth !== false;
-  const authHeaders = auth ? await buildAuthHeaders() : {};
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        ...authHeaders,
-      },
-      body: form,
-      signal: controller.signal,
-    });
-
-    const text = await res.text();
-    let data: unknown = null;
-    if (text) {
-      try {
-        data = JSON.parse(text);
-      } catch {
-        if (!res.ok) {
-          throw new Error(text || `HTTP ${res.status}`);
-        }
-        throw new Error('Geçersiz JSON yanıtı');
-      }
-    }
-
-    if (!res.ok) {
-      const msg =
-        data &&
-        typeof data === 'object' &&
-        'error' in data &&
-        typeof (data as { error: unknown }).error === 'string'
-          ? (data as { error: string }).error
-          : `HTTP ${res.status}`;
-      throw new Error(msg);
-    }
-
-    return data as T;
-  } catch (e) {
-    if (e instanceof Error && e.name === 'AbortError') {
-      throw new Error('İstek zaman aşımı');
-    }
-    throw e;
-  } finally {
-    clearTimeout(timer);
-  }
+  options: { timeoutMs?: number; auth?: boolean; schema: S },
+): Promise<z.infer<S>> {
+  return apiFetch(path, {
+    method: 'POST',
+    body: form,
+    timeoutMs: options.timeoutMs,
+    auth: options.auth,
+    schema: options.schema,
+  });
 }

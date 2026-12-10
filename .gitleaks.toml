@@ -1,0 +1,12 @@
+title = "KomşuKapısı"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Doküman örnekleri ve kasıtlı placeholder'lar"
+paths = [
+  '''docs/kanit/.*''',
+  '''.*\.md$''',
+  '''.*\.example$''',
+]

@@ -1,0 +1,32 @@
+{
+  "name": "mobil-uygulama-final",
+  "private": true,
+  "description": "KomşuKapısı monorepo — kanonik mobil: app/ (@komsukapisi/mobile)",
+  "workspaces": [
+    "app",
+    "packages/*"
+  ],
+  "scripts": {
+    "prepare": "husky",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "verify": "turbo run lint typecheck test",
+    "secrets:scan": "gitleaks detect --source . -c .gitleaks.toml --no-git || gitleaks detect --source . -c .gitleaks.toml",
+    "start": "npm run start -w @komsukapisi/mobile"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.2",
+    "turbo": "^2.5.4"
+  },
+  "lint-staged": {
+    "app/**/*.{ts,tsx,js,jsx}": [
+      "eslint --config app/eslint.config.js --fix --max-warnings=50"
+    ]
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "npm@11.16.0"
+}

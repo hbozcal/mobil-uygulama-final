@@ -1,19 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import { memo } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { formatRelativeTimeTr } from '../lib/relativeTime';
 import { statusLabel } from '../lib/status';
-import { colors, elevation, radii, spacing } from '../theme';
+import { colors, elevation, radii, spacing, touch } from '../theme';
 import type { Listing } from '../types';
 import { AppText } from './ui';
 
-function timeAgo(ts: number) {
-  const m = Math.max(1, Math.round((Date.now() - ts) / 60000));
-  if (m < 60) return `${m} dk`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h} sa`;
-  return `${Math.round(h / 24)} g`;
-}
-
-export function ListingCard({
+export const ListingCard = memo(function ListingCard({
   item,
   onPress,
   favorite,
@@ -25,13 +20,9 @@ export function ListingCard({
   onToggleFavorite?: () => void;
 }) {
   const isNeed = item.type === 'need';
+  // Web: nested <button> yasak — kart View, tıklama alanı ayrı Pressable; favori kardeş
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole={onPress ? 'button' : 'none'}
-      accessibilityLabel={`${isNeed ? 'İhtiyaç' : 'Teklif'}: ${item.title}`}
-      style={({ pressed }) => [styles.card, pressed && onPress && styles.pressed]}
-    >
+    <View style={styles.card}>
       <View
         style={[styles.bar, { backgroundColor: isNeed ? colors.need : colors.offer }]}
         importantForAccessibility="no"
@@ -65,7 +56,7 @@ export function ListingCard({
             {onToggleFavorite ? (
               <Pressable
                 onPress={onToggleFavorite}
-                hitSlop={10}
+                hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}
                 style={styles.favHit}
@@ -77,36 +68,76 @@ export function ListingCard({
                 />
               </Pressable>
             ) : null}
-            <AppText variant="caption" style={{ color: colors.mutedSoft }}>
-              {timeAgo(item.createdAt)}
+            <AppText
+              variant="caption"
+              style={{ color: colors.mutedSoft }}
+              accessibilityLabel={formatRelativeTimeTr(item.createdAt)}
+            >
+              {formatRelativeTimeTr(item.createdAt)}
             </AppText>
           </View>
         </View>
-        <AppText variant="headline" style={{ marginBottom: 4 }}>
-          {item.title}
-        </AppText>
-        {!!item.description && (
-          <AppText variant="caption" numberOfLines={2} style={{ marginBottom: 6 }}>
-            {item.description}
+        <Pressable
+          onPress={onPress}
+          disabled={!onPress}
+          accessibilityRole={onPress ? 'button' : 'none'}
+          accessibilityLabel={`${isNeed ? 'İhtiyaç' : 'Teklif'}: ${item.title}`}
+          style={({ pressed }) => [pressed && onPress && styles.pressed]}
+        >
+          <AppText variant="headline" style={{ marginBottom: 4 }} numberOfLines={2}>
+            {item.title}
           </AppText>
-        )}
-        <View style={styles.meta}>
-          <Ionicons name="person-outline" size={12} color={colors.mutedSoft} />
-          <AppText variant="caption" style={{ color: colors.mutedSoft, marginLeft: 4 }}>
-            {item.authorName} · {statusLabel(item.status)}
-          </AppText>
-        </View>
-        {!!item.imageUri && (
-          <Image
-            source={{ uri: item.imageUri }}
-            style={styles.thumb}
-            accessibilityLabel="İlan fotoğrafı"
-          />
-        )}
+          {!!item.description && (
+            <AppText variant="caption" numberOfLines={2} style={{ marginBottom: 6 }}>
+              {item.description}
+            </AppText>
+          )}
+          <View style={styles.meta}>
+            <Ionicons name="person-outline" size={12} color={colors.mutedSoft} />
+            <AppText variant="caption" style={{ color: colors.mutedSoft, marginLeft: 4, flex: 1 }}>
+              {item.authorName}
+            </AppText>
+            <View
+              style={[
+                styles.statusPill,
+                item.status === 'open' && styles.statusOpen,
+                item.status === 'responded' && styles.statusResponded,
+                item.status === 'completed' && styles.statusDone,
+              ]}
+            >
+              <AppText
+                variant="caption"
+                style={{
+                  fontSize: 11,
+                  fontFamily: 'Inter_600SemiBold',
+                  color:
+                    item.status === 'completed'
+                      ? colors.muted
+                      : item.status === 'responded'
+                        ? colors.offer
+                        : colors.need,
+                }}
+                numberOfLines={1}
+              >
+                {statusLabel(item.status)}
+              </AppText>
+            </View>
+          </View>
+          {!!item.imageUri && (
+            <Image
+              source={{ uri: item.imageUri }}
+              style={styles.thumb}
+              contentFit="cover"
+              transition={200}
+              recyclingKey={item.id}
+              accessibilityLabel="İlan fotoğrafı"
+            />
+          )}
+        </Pressable>
       </View>
-    </Pressable>
+    </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {
@@ -137,8 +168,22 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
   },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  favHit: { padding: 2 },
-  meta: { flexDirection: 'row', alignItems: 'center' },
+  favHit: {
+    minWidth: touch.min,
+    minHeight: touch.min,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  statusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radii.sm,
+    backgroundColor: colors.soft,
+  },
+  statusOpen: { backgroundColor: colors.needBg },
+  statusResponded: { backgroundColor: colors.offerBg },
+  statusDone: { backgroundColor: colors.soft },
   thumb: {
     marginTop: 10,
     width: '100%',

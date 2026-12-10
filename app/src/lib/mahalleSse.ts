@@ -1,4 +1,5 @@
 import type { MahalleSnapshot } from '../types';
+import { reportSilent } from './reportError';
 
 export type MahalleSseHandle = {
   close: () => void;
@@ -43,8 +44,8 @@ export function openMahalleSse(urls: string[], handlers: Handlers): MahalleSseHa
           if (snap && typeof snap.mahalleId === 'string') {
             handlers.onSnapshot(snap);
           }
-        } catch {
-          // yorum / bozuk satır
+        } catch (e) {
+          reportSilent(e, { where: 'mahalleSse.parseData' });
         }
       }
       sep = buffer.indexOf('\n\n');

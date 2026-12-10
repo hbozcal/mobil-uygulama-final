@@ -64,6 +64,7 @@ export default function IlanDuzenleScreen() {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 0.7,
+      exif: false,
     });
     if (!result.canceled && result.assets[0]?.uri) {
       setPhotoUri(await persistPhoto(result.assets[0].uri));

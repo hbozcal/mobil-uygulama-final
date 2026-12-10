@@ -7,39 +7,34 @@ import {
 } from '@expo-google-fonts/inter';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
-import { ActivityIndicator, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { colors, motion } from '../src/theme';
+import { AppErrorBoundary } from '../src/components/AppErrorBoundary';
+import { AppProviders } from '../src/providers/AppProviders';
+import { colors, motion, useTheme } from '../src/theme';
 
-export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
-    Inter_400Regular,
-    Inter_600SemiBold,
-    Inter_700Bold,
-  });
+function ThemedStatusBar() {
+  const { scheme } = useTheme();
+  return <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />;
+}
 
-  if (!fontsLoaded) {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.canvas }}>
-        <ActivityIndicator color={colors.ink} />
-      </View>
-    );
-  }
-
+function RootNavigator() {
+  const { colors: c } = useTheme();
   return (
     <>
-      <StatusBar style="dark" />
+      <ThemedStatusBar />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: colors.canvas },
-          headerTintColor: colors.ink,
+          headerStyle: { backgroundColor: c.canvas },
+          headerTintColor: c.ink,
           headerTitleStyle: {
             fontFamily: 'Inter_700Bold',
             fontSize: 17,
-            color: colors.ink,
+            color: c.ink,
           },
           headerShadowVisible: false,
-          contentStyle: { backgroundColor: colors.canvas },
+          contentStyle: { backgroundColor: c.canvas },
           animation: 'slide_from_right',
           animationDuration: motion.medium,
           gestureEnabled: true,
@@ -51,6 +46,14 @@ export default function RootLayout() {
           options={{ title: 'Görünen ad', headerShown: false, animation: 'fade' }}
         />
         <Stack.Screen
+          name="dogrula-email"
+          options={{ title: 'E-posta doğrula', headerShown: false, animation: 'fade' }}
+        />
+        <Stack.Screen
+          name="dogrula-telefon"
+          options={{ title: 'Telefon doğrula', headerShown: false, animation: 'fade' }}
+        />
+        <Stack.Screen
           name="mahalle-sec"
           options={{ title: 'Mahalle seç', animation: 'slide_from_bottom' }}
         />
@@ -60,5 +63,36 @@ export default function RootLayout() {
         <Stack.Screen name="ilan/[id]/duzenle" options={{ title: 'İlanı düzenle' }} />
       </Stack>
     </>
+  );
+}
+
+export default function RootLayout() {
+  const [fontsLoaded] = useFonts({
+    Inter_400Regular,
+    Inter_600SemiBold,
+    Inter_700Bold,
+  });
+  const [fontTimeout, setFontTimeout] = useState(Platform.OS === 'web');
+
+  useEffect(() => {
+    // Web'de font CDN gecikirse UI'yi kilitleme
+    const t = setTimeout(() => setFontTimeout(true), Platform.OS === 'web' ? 1200 : 8000);
+    return () => clearTimeout(t);
+  }, []);
+
+  if (!fontsLoaded && !fontTimeout) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.canvas }}>
+        <ActivityIndicator color={colors.ink} />
+      </View>
+    );
+  }
+
+  return (
+    <AppErrorBoundary>
+      <AppProviders>
+        <RootNavigator />
+      </AppProviders>
+    </AppErrorBoundary>
   );
 }

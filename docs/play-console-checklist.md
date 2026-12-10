@@ -86,7 +86,9 @@ Keystore notu: `docs/play-eas-notlari.md` · dosya `secrets/`
 
 ## 9. Kapalı test / üretim
 
-Hafta 3 için **zorunlu değil** (bonus). 12 tester + 14 gün sonra.
+**Hafta 4:** Alpha kapalı test **Etkin** · AAB **1.0.1** · 10 Ara 2026 10:26 (Opera SS: `docs/kanit/closed-testing-active-opera.png`).
+
+Üretim önkoşulu (kişisel hesap): **≥12 tester opt-in × 14 gün**.
 
 ---
 

@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Network from 'expo-network';
-import { type Href, Link, router, useFocusEffect } from 'expo-router';
+import { type Href, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { ListingCard } from '../../src/components/ListingCard';
 import { AppText, PrimaryButton, SecondaryButton } from '../../src/components/ui';
 import {
@@ -115,6 +115,11 @@ export default function IlanlarimScreen() {
         data={items}
         keyExtractor={(i) => i.id}
         contentContainerStyle={{ padding: spacing.md, paddingBottom: 40 }}
+        initialNumToRender={6}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        updateCellsBatchingPeriod={50}
+        removeClippedSubviews={Platform.OS !== 'web'}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
             <Ionicons name="document-text-outline" size={36} color={colors.mutedSoft} />
@@ -125,19 +130,18 @@ export default function IlanlarimScreen() {
         }
         ListFooterComponent={
           <View style={styles.footerBlocks}>
-            <Link href={'/ilerleme' as Href} asChild>
-              <Pressable
-                style={({ pressed }) => [styles.roadmapLink, pressed && { opacity: 0.9 }]}
-                accessibilityRole="button"
-                accessibilityLabel="İlerleyiş ve yol haritası"
-              >
-                <Ionicons name="map-outline" size={18} color={colors.offer} />
-                <AppText variant="bodyStrong" style={{ flex: 1, fontSize: 14, color: colors.offer }}>
-                  İlerleyiş / yol haritası
-                </AppText>
-                <Ionicons name="chevron-forward" size={18} color={colors.mutedSoft} />
-              </Pressable>
-            </Link>
+            <Pressable
+              onPress={() => router.push('/ilerleme' as Href)}
+              style={({ pressed }) => [styles.roadmapLink, pressed && { opacity: 0.9 }]}
+              accessibilityRole="button"
+              accessibilityLabel="İlerleyiş ve yol haritası"
+            >
+              <Ionicons name="map-outline" size={18} color={colors.offer} />
+              <AppText variant="bodyStrong" style={{ flex: 1, fontSize: 14, color: colors.offer }}>
+                İlerleyiş / yol haritası
+              </AppText>
+              <Ionicons name="chevron-forward" size={18} color={colors.mutedSoft} />
+            </Pressable>
           <View style={styles.privacy}>
             <View style={styles.privacyTitle}>
               <Ionicons name="lock-closed-outline" size={16} color={colors.ink} />

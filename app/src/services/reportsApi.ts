@@ -1,4 +1,5 @@
 import { apiFetch } from './apiClient';
+import { reportSchema } from './schemas';
 
 export type ReportTargetType = 'listing' | 'response' | 'user';
 
@@ -17,5 +18,5 @@ export async function createReport(body: {
   targetId: string;
   reason: string;
 }): Promise<Report> {
-  return apiFetch<Report>('/v1/reports', { method: 'POST', body });
+  return apiFetch('/v1/reports', { method: 'POST', body, schema: reportSchema });
 }

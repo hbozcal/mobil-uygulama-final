@@ -35,3 +35,29 @@ Tüm fazlar (1–5) uygulama İlerleyiş ekranında tamamlandı olarak görünü
 - Skeleton yükleme, yerel favoriler, paylaşım / `komsukapisi://ilan/{id}`
 - Backend JSON log + `GET /metrics`
 - Play metinleri: [play-magaza-varliklari.md](./play-magaza-varliklari.md)
+
+## Faz 6 — Konum hiyerarşisi (Sahibinden) — devam
+
+- Şehir → ilçe → mahalle seçim akışı (`/mahalle-sec`)
+- Yerel TR örnek hiyerarşi + API normalize (`district`)
+- GPS önerisi hâlâ teyit + davet kodundan ayrı
+
+## Faz 7 — Yarıçap politikası (2500 → 5000 m) — iskelet
+
+- Varsayılan tarama / görünürlük **2500 m**
+- Açık ilan **48 saat** yanıtsız kalırsa erişim **5000 m** (`geoPolicy.ts`)
+- Oturum: `browseRadiusMeters`, `radiusTier`
+
+## Faz 8 — H3 / altıgen indeks (Uber tarzı) — iskelet
+
+- Hücre id: `h3Grid.ts` (`latLngToCell`, `cellsInRadius`)
+- Mahalle merkezinden `h3Index`; liste sorgusu hücre kümesi ile hızlandırılacak
+- Sonraki adım: gerçek `h3-js` + backend hücre indeksi
+
+## Faz 9 — İletişim doğrulama + gizlilik (zorunlu)
+
+- E-posta doğrulama (`/dogrula-email`) — devam için zorunlu
+- Telefon doğrulama (`/dogrula-telefon`) — devam için zorunlu
+- `phonePrivate` yalnız oturumda; API/ilan/yanıtta yayınlanmaz
+- Mesajlarda telefon/IBAN otomatik maskelenir (`contactPrivacy.ts`)
+- Akış: ad → e-posta → telefon → mahalle → uygulama

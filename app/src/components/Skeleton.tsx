@@ -1,9 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Animated, StyleSheet, type ViewStyle } from 'react-native';
 import { colors } from '../theme';
 
 export function Skeleton({ style }: { style?: ViewStyle }) {
-  const opacity = useRef(new Animated.Value(0.45)).current;
+  const opacity = useMemo(() => new Animated.Value(0.45), []);
 
   useEffect(() => {
     const anim = Animated.loop(

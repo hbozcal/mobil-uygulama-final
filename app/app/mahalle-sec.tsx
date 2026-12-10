@@ -1,42 +1,71 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, Redirect, router } from 'expo-router';
 import * as Network from 'expo-network';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  FlatList,
   Pressable,
   StyleSheet,
   TextInput,
   View,
 } from 'react-native';
 import { AppText, PrimaryButton, SecondaryButton } from '../src/components/ui';
+import {
+  listCities,
+  listDistricts,
+  listMahalle,
+} from '../src/data/neighborhoods';
+import { GEO } from '../src/lib/geoPolicy';
+import { resolveNeighborhoodFromDevice } from '../src/lib/locationMahalle';
 import { loadNeighborhoodsWithFallback } from '../src/lib/neighborhoods';
 import {
   ensureSessionToken,
   getSession,
   mergeAndStoreApiSession,
-  needsDisplayNameSetup,
+  nextOnboardingHref,
   updateSession,
 } from '../src/lib/session';
 import { seedIfEmpty } from '../src/repository/listingsRepo';
-import { verifyNeighborhood } from '../src/services/neighborhoodsApi';
+import { reportSilent } from '../src/lib/reportError';
 import { getApiBaseUrl } from '../src/services/apiConfig';
-import { colors, elevation, radii, spacing, touch } from '../src/theme';
+import { verifyNeighborhood } from '../src/services/neighborhoodsApi';
+import { colors, elevation, fonts, radii, spacing, touch } from '../src/theme';
 import type { Neighborhood } from '../src/types';
 
+type Step = 'city' | 'district' | 'mahalle' | 'invite';
+
+/** Prototip / ders: API olmasa da bu kodlarla mahalle adımı geçer */
+const DEMO_INVITE_CODES = new Set(['123456', 'DEMO', 'BF3BA0']);
+
+/**
+ * Sahibinden tarzı: Şehir → İlçe → Mahalle (+ opsiyonel konum / davet kodu).
+ */
 export default function MahalleSecScreen() {
   const [neighborhoods, setNeighborhoods] = useState<Neighborhood[]>([]);
   const [loading, setLoading] = useState(true);
-  const [gate, setGate] = useState<'loading' | 'name' | 'ok'>('loading');
+  const [gate, setGate] = useState<'loading' | 'redirect' | 'ok'>('loading');
+  const [redirectTo, setRedirectTo] = useState<string | null>(null);
+  const [step, setStep] = useState<Step>('city');
+  const [city, setCity] = useState<string | null>(null);
+  const [district, setDistrict] = useState<string | null>(null);
   const [picked, setPicked] = useState<Neighborhood | null>(null);
   const [inviteCode, setInviteCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [gpsBusy, setGpsBusy] = useState(false);
+  const [filterQ, setFilterQ] = useState('');
 
   useEffect(() => {
     (async () => {
       const s = await getSession();
-      setGate(needsDisplayNameSetup(s) ? 'name' : 'ok');
+      const next = nextOnboardingHref(s);
+      if (next !== '/mahalle-sec' && next !== '/(tabs)') {
+        setRedirectTo(next);
+        setGate('redirect');
+        return;
+      }
+      setGate('ok');
     })();
   }, []);
 
@@ -54,8 +83,34 @@ export default function MahalleSecScreen() {
     };
   }, []);
 
-  if (gate === 'name') {
-    return <Redirect href={'/profil-ad' as Href} />;
+  const cities = useMemo(() => listCities(neighborhoods), [neighborhoods]);
+  const districts = useMemo(
+    () => (city ? listDistricts(city, neighborhoods) : []),
+    [city, neighborhoods],
+  );
+  const mahalleler = useMemo(
+    () =>
+      city && district ? listMahalle(city, district, neighborhoods) : [],
+    [city, district, neighborhoods],
+  );
+
+  const q = filterQ.trim().toLocaleLowerCase('tr-TR');
+  const visibleCities = !q
+    ? cities
+    : cities.filter((c) => c.toLocaleLowerCase('tr-TR').includes(q));
+  const visibleDistricts = !q
+    ? districts
+    : districts.filter((d) => d.toLocaleLowerCase('tr-TR').includes(q));
+  const visibleMahalle = !q
+    ? mahalleler
+    : mahalleler.filter(
+        (n) =>
+          n.name.toLocaleLowerCase('tr-TR').includes(q) ||
+          n.district.toLocaleLowerCase('tr-TR').includes(q),
+      );
+
+  if (gate === 'redirect' && redirectTo) {
+    return <Redirect href={redirectTo as Href} />;
   }
 
   if (gate === 'loading') {
@@ -67,83 +122,148 @@ export default function MahalleSecScreen() {
   }
 
   async function finishWithMahalle(
-    mahalleId: string,
+    n: Neighborhood,
     verified: boolean,
     apiSession?: Awaited<ReturnType<typeof verifyNeighborhood>>['session'],
   ) {
+    const patch = {
+      mahalleId: n.id,
+      mahalleVerified: verified,
+      city: n.city,
+      district: n.district,
+      h3Index: n.h3Index,
+      browseRadiusMeters: GEO.BASE_RADIUS_M,
+      radiusTier: 1 as const,
+    };
     if (apiSession) {
-      await mergeAndStoreApiSession(apiSession);
+      await mergeAndStoreApiSession({ ...apiSession, ...patch });
     } else {
-      await updateSession({
-        mahalleId,
-        mahalleVerified: verified ? true : false,
-      });
+      await updateSession(patch);
     }
-    await seedIfEmpty(mahalleId);
-    router.replace('/(tabs)');
+    try {
+      await seedIfEmpty(n.id);
+    } catch (e) {
+      reportSilent(e, { where: 'mahalle-sec.seedIfEmpty' });
+    }
+    router.replace('/(tabs)' as Href);
   }
 
   async function confirmWithCode() {
     if (!picked) return;
     const code = inviteCode.trim();
     if (!code) {
-      Alert.alert('Davet kodu', 'Mahalle yöneticisinden aldığın kodu gir.');
-      return;
-    }
-
-    const net = await Network.getNetworkStateAsync();
-    const online = !!net.isConnected && net.isInternetReachable !== false;
-
-    if (!online || !getApiBaseUrl()) {
-      await finishWithMahalle(picked.id, false);
+      await continueWithoutCode();
       return;
     }
 
     setBusy(true);
     try {
-      await ensureSessionToken();
-      const result = await verifyNeighborhood({
-        mahalleId: picked.id,
-        inviteCode: code,
-      });
-      if (!result.ok) {
-        Alert.alert('Davet kodu', 'Kod geçersiz. Yöneticiden doğru kodu iste.');
+      const demoOk = DEMO_INVITE_CODES.has(code.toUpperCase());
+      // Prototip kodları API beklemeden doğrulanmış say — hub kapalıysa da ilerlensin
+      if (demoOk) {
+        await finishWithMahalle(picked, true);
         return;
       }
-      await finishWithMahalle(picked.id, true, result.session);
-    } catch (e) {
-      Alert.alert('Doğrulama', e instanceof Error ? e.message : 'Kod doğrulanamadı');
+
+      const net = await Network.getNetworkStateAsync();
+      const online = !!net.isConnected && net.isInternetReachable !== false;
+
+      if (!online || !getApiBaseUrl()) {
+        Alert.alert(
+          'Davet kodu',
+          'Çevrimdışı veya API yok. Prototip için 123456 yaz veya “Kodsuz devam et”.',
+        );
+        return;
+      }
+
+      try {
+        await ensureSessionToken();
+        const result = await verifyNeighborhood({
+          mahalleId: picked.id,
+          inviteCode: code,
+        });
+        if (result.ok) {
+          await finishWithMahalle(picked, true, result.session);
+          return;
+        }
+      } catch (e) {
+        reportSilent(e, { where: 'mahalle-sec.verifyNeighborhood' });
+      }
+
+      Alert.alert(
+        'Davet kodu',
+        'Kod geçersiz. Prototip için 123456 yaz veya “Kodsuz devam et”.',
+      );
     } finally {
       setBusy(false);
     }
   }
 
-  async function continueOfflineUnverified() {
-    if (!picked) return;
-    Alert.alert(
-      'Çevrimdışı seçim',
-      'Mahalle kaydedilir ancak doğrulanmaz. Akışta bir uyarı görünür; internet gelince davet kodunu girmen gerekir.',
-      [
-        { text: 'Vazgeç', style: 'cancel' },
-        {
-          text: 'Devam et',
-          onPress: () => finishWithMahalle(picked.id, false),
-        },
-      ],
-    );
+  async function continueWithoutCode() {
+    if (!picked || busy) return;
+    setBusy(true);
+    try {
+      await finishWithMahalle(picked, false);
+    } finally {
+      setBusy(false);
+    }
   }
 
-  if (picked) {
+  async function useDeviceLocation() {
+    setGpsBusy(true);
+    try {
+      const result = await resolveNeighborhoodFromDevice();
+      if (!result.ok) {
+        Alert.alert('Konum', result.message);
+        return;
+      }
+      Alert.alert(
+        'Mahallen bulundu',
+        `${result.neighborhood.city} / ${result.neighborhood.district} / ${result.neighborhood.name}\nAlgı: ${result.placeHint}\n\nTam adres saklanmaz. Görünürlük ~${GEO.BASE_RADIUS_M / 1000} km (H3 hücre).`,
+        [
+          { text: 'Elle seç', style: 'cancel' },
+          {
+            text: 'Bu mahalle',
+            onPress: () => {
+              setPicked(result.neighborhood);
+              setCity(result.neighborhood.city);
+              setDistrict(result.neighborhood.district);
+              setStep('invite');
+            },
+          },
+        ],
+      );
+    } finally {
+      setGpsBusy(false);
+    }
+  }
+
+  function goBackStep() {
+    setFilterQ('');
+    if (step === 'invite') {
+      setPicked(null);
+      setStep('mahalle');
+      return;
+    }
+    if (step === 'mahalle') {
+      setDistrict(null);
+      setStep('district');
+      return;
+    }
+    if (step === 'district') {
+      setCity(null);
+      setStep('city');
+    }
+  }
+
+  if (step === 'invite' && picked) {
     return (
       <View style={styles.wrap}>
         <Pressable
-          onPress={() => {
-            setPicked(null);
-            setInviteCode('');
-          }}
+          onPress={goBackStep}
           hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel="Mahalle listesine dön"
+          accessibilityLabel="Geri"
           style={styles.backRow}
         >
           <Ionicons name="chevron-back" size={20} color={colors.ink} />
@@ -151,77 +271,234 @@ export default function MahalleSecScreen() {
             Geri
           </AppText>
         </Pressable>
+        <AppText variant="caption" style={styles.crumb}>
+          {picked.city} › {picked.district} › {picked.name}
+        </AppText>
         <AppText variant="title" style={{ marginBottom: spacing.sm }}>
           Davet kodu
         </AppText>
         <AppText variant="caption" style={styles.lead}>
-          {picked.name} ({picked.city}) için yönetici davet kodunu gir. Kod olmadan mahalle
-          doğrulanmış sayılmaz.
+          İsteğe bağlı. Prototip kod: 123456 — veya kodsuz devam et. Görünürlük ~{GEO.BASE_RADIUS_M / 1000}{' '}
+          km; 48s yanıtsızsa ~{GEO.EXPANDED_RADIUS_M / 1000} km.
         </AppText>
         <TextInput
           style={styles.codeInput}
           value={inviteCode}
           onChangeText={setInviteCode}
-          placeholder="Örn. BF3BA0"
+          placeholder="123456 veya boş bırak"
           placeholderTextColor={colors.mutedSoft}
           autoCapitalize="characters"
           autoCorrect={false}
           accessibilityLabel="Davet kodu"
         />
         <PrimaryButton
-          label={busy ? '…' : 'Doğrula ve devam et'}
+          label={busy ? 'Kaydediliyor…' : 'Doğrula ve devam et'}
           onPress={confirmWithCode}
           disabled={busy}
         />
         <View style={{ marginTop: 10 }}>
           <SecondaryButton
-            label="Çevrimdışıyım — sonra doğrularım"
-            onPress={continueOfflineUnverified}
+            label={busy ? '…' : 'Kodsuz devam et'}
+            onPress={continueWithoutCode}
           />
         </View>
       </View>
     );
   }
 
+  const title =
+    step === 'city'
+      ? 'Şehir seç'
+      : step === 'district'
+        ? 'İlçe seç'
+        : 'Mahalle seç';
+
+  const searchPlaceholder =
+    step === 'city'
+      ? 'Şehir ara'
+      : step === 'district'
+        ? 'İlçe ara'
+        : 'Mahalle ara';
+
   return (
     <View style={styles.wrap}>
+      {step !== 'city' ? (
+        <Pressable
+          onPress={goBackStep}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Önceki adım"
+          style={styles.backRow}
+        >
+          <Ionicons name="chevron-back" size={20} color={colors.ink} />
+          <AppText variant="bodyStrong" style={{ fontSize: 14 }}>
+            Geri
+          </AppText>
+        </Pressable>
+      ) : null}
+
+      <AppText variant="caption" style={styles.crumb}>
+        {step === 'city' && '1 / 3 · Şehir'}
+        {step === 'district' && `2 / 3 · ${city}`}
+        {step === 'mahalle' && `3 / 3 · ${city} › ${district}`}
+      </AppText>
+
       <AppText variant="title" style={{ marginBottom: spacing.sm }}>
-        Mahalleni seç
+        {title}
       </AppText>
       <AppText variant="caption" style={styles.lead}>
-        Konum kapalı kalır. İlanlar yalnız seçtiğin mahalleye düşer; ardından davet kodu istenir.
+        81 ilin tamamı listelenir. Sahibinden gibi şehir → ilçe → mahalle. Konum yalnız
+        eşleme için; tam adres saklanmaz. Akışta ~{GEO.BASE_RADIUS_M / 1000} km (H3).
       </AppText>
+
+      {step === 'city' ? (
+        <PrimaryButton
+          label={gpsBusy ? 'Mahallen bulunuyor…' : 'Konumumu kullan'}
+          onPress={useDeviceLocation}
+          disabled={gpsBusy || loading}
+          tone="offer"
+        />
+      ) : null}
+
+      <TextInput
+        style={[styles.search, step === 'city' && { marginTop: spacing.md }]}
+        value={filterQ}
+        onChangeText={setFilterQ}
+        placeholder={searchPlaceholder}
+        placeholderTextColor={colors.mutedSoft}
+        accessibilityLabel={searchPlaceholder}
+      />
+
       {loading ? (
         <ActivityIndicator color={colors.ink} style={{ marginTop: spacing.lg }} />
       ) : null}
-      {neighborhoods.map((n) => (
-        <Pressable
-          key={n.id}
-          style={({ pressed }) => [styles.row, pressed && { opacity: 0.9 }]}
-          onPress={() => setPicked(n)}
-          accessibilityRole="button"
-          accessibilityLabel={`${n.name}, ${n.city}`}
-        >
-          <View style={styles.rowIcon}>
-            <Ionicons name="location-outline" size={20} color={colors.offer} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppText variant="headline">{n.name}</AppText>
-            <AppText variant="caption" style={{ marginTop: 4 }}>
-              {n.city}
+
+      {step === 'city' ? (
+        <FlatList
+          data={visibleCities}
+          keyExtractor={(c) => c}
+          keyboardShouldPersistTaps="handled"
+          renderItem={({ item }) => (
+            <Pressable
+              style={({ pressed }) => [styles.row, pressed && { opacity: 0.9 }]}
+              onPress={() => {
+                setCity(item);
+                setFilterQ('');
+                setStep('district');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={item}
+            >
+              <View style={styles.rowIcon}>
+                <Ionicons name="business-outline" size={20} color={colors.offer} />
+              </View>
+              <AppText variant="headline" style={{ flex: 1 }}>
+                {item}
+              </AppText>
+              <Ionicons name="chevron-forward" size={18} color={colors.mutedSoft} />
+            </Pressable>
+          )}
+          ListEmptyComponent={
+            <AppText variant="caption" style={styles.empty}>
+              Şehir bulunamadı.
             </AppText>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.mutedSoft} />
-        </Pressable>
-      ))}
+          }
+        />
+      ) : null}
+
+      {step === 'district' ? (
+        <FlatList
+          data={visibleDistricts}
+          keyExtractor={(d) => d}
+          keyboardShouldPersistTaps="handled"
+          renderItem={({ item }) => (
+            <Pressable
+              style={({ pressed }) => [styles.row, pressed && { opacity: 0.9 }]}
+              onPress={() => {
+                setDistrict(item);
+                setFilterQ('');
+                setStep('mahalle');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={item}
+            >
+              <View style={styles.rowIcon}>
+                <Ionicons name="map-outline" size={20} color={colors.offer} />
+              </View>
+              <AppText variant="headline" style={{ flex: 1 }}>
+                {item}
+              </AppText>
+              <Ionicons name="chevron-forward" size={18} color={colors.mutedSoft} />
+            </Pressable>
+          )}
+          ListEmptyComponent={
+            <AppText variant="caption" style={styles.empty}>
+              İlçe bulunamadı.
+            </AppText>
+          }
+        />
+      ) : null}
+
+      {step === 'mahalle' ? (
+        <FlatList
+          data={visibleMahalle}
+          keyExtractor={(n) => n.id}
+          keyboardShouldPersistTaps="handled"
+          renderItem={({ item }) => (
+            <Pressable
+              style={({ pressed }) => [styles.row, pressed && { opacity: 0.9 }]}
+              onPress={() => {
+                setPicked(item);
+                setStep('invite');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.name}, ${item.district}`}
+            >
+              <View style={styles.rowIcon}>
+                <Ionicons name="location-outline" size={20} color={colors.offer} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppText variant="headline">{item.name}</AppText>
+                <AppText variant="caption" style={{ marginTop: 4 }}>
+                  {item.district} · ~{GEO.BASE_RADIUS_M / 1000} km
+                </AppText>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.mutedSoft} />
+            </Pressable>
+          )}
+          ListEmptyComponent={
+            <AppText variant="caption" style={styles.empty}>
+              Mahalle bulunamadı.
+            </AppText>
+          }
+        />
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, padding: spacing.lg, backgroundColor: colors.canvas },
-  lead: { marginBottom: spacing.lg, lineHeight: 22 },
-  backRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: spacing.md },
+  lead: { marginBottom: spacing.md, lineHeight: 22 },
+  crumb: {
+    marginBottom: spacing.sm,
+    color: colors.offer,
+    fontFamily: fonts.semibold,
+  },
+  empty: { textAlign: 'center', marginTop: spacing.lg },
+  search: {
+    minHeight: touch.min,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radii.md,
+    paddingHorizontal: 14,
+    marginBottom: spacing.md,
+    color: colors.ink,
+    fontFamily: fonts.regular,
+    fontSize: 15,
+  },
+  backRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: spacing.sm },
   codeInput: {
     minHeight: touch.min,
     backgroundColor: colors.white,
@@ -231,7 +508,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     color: colors.ink,
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: fonts.semibold,
     fontSize: 18,
     letterSpacing: 2,
     marginBottom: spacing.md,

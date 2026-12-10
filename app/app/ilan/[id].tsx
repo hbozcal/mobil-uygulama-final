@@ -13,10 +13,16 @@ import {
   View,
 } from 'react-native';
 import { ListingDetailSkeleton } from '../../src/components/ListingDetailSkeleton';
+import { StatusStepper } from '../../src/components/StatusStepper';
 import { AppText, PrimaryButton, SecondaryButton, Surface } from '../../src/components/ui';
 import { isFavoriteListing, toggleFavoriteListing } from '../../src/lib/favorites';
 import { buildListingShareMessage } from '../../src/lib/listingLink';
-import { statusLabel } from '../../src/lib/status';
+import {
+  containsPhoneOrIban,
+  scrubContactLeaks,
+} from '../../src/lib/contactPrivacy';
+import { formatRelativeTimeTr } from '../../src/lib/relativeTime';
+import { reportSilent } from '../../src/lib/reportError';
 import { getSession } from '../../src/lib/session';
 import {
   acceptResponseByOwner,
@@ -63,6 +69,17 @@ export default function IlanDetayScreen() {
     label: string;
   } | null>(null);
   const [favorited, setFavorited] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [tipDismissed, setTipDismissed] = useState(false);
+  const [reportReasonKey, setReportReasonKey] = useState<string | null>(null);
+
+  const REPORT_REASONS = [
+    'Spam',
+    'Uygunsuz içerik',
+    'Dolandırıcılık şüphesi',
+    'Kişisel bilgi paylaşımı',
+    'Diğer',
+  ] as const;
 
   const refresh = useCallback(async () => {
     if (!id) {
@@ -77,8 +94,8 @@ export default function IlanDetayScreen() {
       try {
         await syncMahalle(s.mahalleId);
         setPendingOps(await countPendingOutbox());
-      } catch {
-        // yerel devam
+      } catch (e) {
+        reportSilent(e, { where: 'ilan.detail.syncMahalle' });
       }
     }
     const row = await getListingById(id);
@@ -122,12 +139,19 @@ export default function IlanDetayScreen() {
     if (!item || !uid) return;
     setBusy(true);
     try {
-      const defaultMsg =
+      let defaultMsg =
         kind === 'offer_help' ? 'Yardım edebilirim.' : message.trim() || 'Yanıtlandı';
+      if (containsPhoneOrIban(defaultMsg)) {
+        Alert.alert(
+          'Numara gizlendi',
+          'Güvenlik için telefon/IBAN mesajda paylaşılmaz. Metin temizlenerek gönderilecek.',
+        );
+        defaultMsg = scrubContactLeaks(defaultMsg);
+      }
       const result = await respondToListing({
         listingId: item.id,
         from: { id: uid, displayName },
-        message: defaultMsg,
+        message: scrubContactLeaks(defaultMsg),
         kind: 'reply',
       });
       setMessage('');
@@ -206,16 +230,21 @@ export default function IlanDetayScreen() {
   }
 
   function openReport(type: ReportTargetType, targetId: string, label: string) {
+    setMoreOpen(false);
     setReportTarget({ type, id: targetId, label });
     setReportReason('');
+    setReportReasonKey(null);
     setReportOpen(true);
   }
 
   async function submitReport() {
     if (!reportTarget) return;
-    const reason = reportReason.trim();
+    const reason =
+      reportReasonKey === 'Diğer' || !reportReasonKey
+        ? reportReason.trim()
+        : reportReasonKey + (reportReason.trim() ? `: ${reportReason.trim()}` : '');
     if (!reason) {
-      Alert.alert('Şikâyet', 'Kısaca nedenini yaz.');
+      Alert.alert('Şikâyet', 'Bir neden seç veya kısaca yaz.');
       return;
     }
     setBusy(true);
@@ -268,8 +297,8 @@ export default function IlanDetayScreen() {
         message: buildListingShareMessage(item),
         title: item.title,
       });
-    } catch {
-      // Paylaşım iptal
+    } catch (e) {
+      reportSilent(e, { where: 'ilan.detail.share', extra: { cancelled: true } });
     }
   }
 
@@ -321,7 +350,7 @@ export default function IlanDetayScreen() {
     <>
       <Stack.Screen
         options={{
-          title: isNeed ? 'İhtiyaç' : 'Teklif',
+          title: 'İlan',
           headerRight: () => (
             <View style={styles.headerActions}>
               <Pressable
@@ -346,17 +375,36 @@ export default function IlanDetayScreen() {
                   color={favorited ? colors.need : colors.ink}
                 />
               </Pressable>
+              <Pressable
+                onPress={() => setMoreOpen(true)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Diğer işlemler"
+                style={styles.headerHit}
+              >
+                <Ionicons name="ellipsis-vertical" size={20} color={colors.ink} />
+              </Pressable>
             </View>
           ),
         }}
       />
-      <ScrollView contentContainerStyle={styles.wrap} style={{ backgroundColor: colors.canvas }}>
+      <ScrollView
+        contentContainerStyle={styles.wrap}
+        style={{ backgroundColor: colors.canvas }}
+        keyboardShouldPersistTaps="handled"
+      >
         <View
           style={[
             styles.badge,
             { backgroundColor: isNeed ? colors.needBg : colors.offerBg },
           ]}
         >
+          <Ionicons
+            name={isNeed ? 'hand-left-outline' : 'gift-outline'}
+            size={12}
+            color={isNeed ? colors.need : colors.offer}
+            style={{ marginRight: 4 }}
+          />
           <AppText
             variant="label"
             style={{ color: isNeed ? colors.need : colors.offer }}
@@ -368,8 +416,9 @@ export default function IlanDetayScreen() {
           {item.title}
         </AppText>
         <AppText variant="caption" style={{ marginBottom: spacing.sm }}>
-          {item.authorName} · {statusLabel(item.status)}
+          {item.authorName} · {formatRelativeTimeTr(item.createdAt)}
         </AppText>
+        <StatusStepper status={item.status} />
         {toast ? (
           <View style={styles.toastBanner}>
             <AppText variant="bodyStrong" style={{ color: colors.offer, fontSize: 13 }}>
@@ -446,7 +495,7 @@ export default function IlanDetayScreen() {
                   {isChosen ? ' · seçildi' : ''}
                 </AppText>
                 <AppText variant="caption" style={{ marginTop: 4 }}>
-                  {r.message}
+                  {scrubContactLeaks(r.message)}
                 </AppText>
                 {r.fromUserId !== uid ? (
                   <Pressable
@@ -484,10 +533,14 @@ export default function IlanDetayScreen() {
               style={styles.input}
               value={message}
               onChangeText={setMessage}
-              placeholder="Kısa yanıt yaz… (telefon numarası yazma)"
+              placeholder="Kısa yanıt yaz…"
               placeholderTextColor={colors.mutedSoft}
               accessibilityLabel="Yanıt mesajı"
+              maxLength={280}
             />
+            <AppText variant="caption" style={{ marginBottom: 8, color: colors.mutedSoft }}>
+              {message.length}/280 · Telefon numarası yazma
+            </AppText>
             <View style={styles.row}>
               <View style={{ flex: 1 }}>
                 <SecondaryButton
@@ -497,7 +550,7 @@ export default function IlanDetayScreen() {
                   }}
                 />
               </View>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1.35 }}>
                 <PrimaryButton
                   label={busy ? '…' : 'Yardım edebilirim'}
                   onPress={() => onRespond('offer_help')}
@@ -506,6 +559,9 @@ export default function IlanDetayScreen() {
                 />
               </View>
             </View>
+            <AppText variant="caption" style={{ marginTop: 8, lineHeight: 18 }}>
+              “Yardım edebilirim” hazır yanıt gönderir; “Yanıtla” yazdığın metni iletir.
+            </AppText>
           </View>
         )}
 
@@ -519,40 +575,111 @@ export default function IlanDetayScreen() {
           </View>
         )}
 
-        <View style={[styles.row, { marginBottom: spacing.md }]}>
-          <View style={{ flex: 1 }}>
-            <SecondaryButton label="Paylaş" onPress={onShare} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <SecondaryButton
-              label="Şikâyet et"
-              onPress={() => openReport('listing', item.id, item.title)}
-            />
-          </View>
-          {!isOwner ? (
-            <View style={{ flex: 1 }}>
-              <SecondaryButton
-                label={busy ? '…' : 'Kullanıcıyı engelle'}
-                onPress={confirmBlockAuthor}
-              />
+        {!tipDismissed ? (
+          <Surface style={styles.tip}>
+            <View style={styles.tipHead}>
+              <AppText variant="label" style={{ color: colors.muted }}>
+                Güven ipucu
+              </AppText>
+              <Pressable
+                onPress={() => setTipDismissed(true)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Güven ipucunu kapat"
+              >
+                <AppText variant="caption" style={{ color: colors.offer }}>
+                  Anladım
+                </AppText>
+              </Pressable>
             </View>
-          ) : null}
-        </View>
+            <AppText variant="caption" style={{ lineHeight: 20, marginTop: 4 }}>
+              {ownerPickedHelper
+                ? 'İlk buluşmada yanınızda birini getirin veya site ortak alanında görüşün. Telefon paylaşmayın.'
+                : 'Kalabalık, aydınlık yerde buluşun. Telefon numarası kartta yok; yanıt uygulama içinden gelir.'}
+            </AppText>
+          </Surface>
+        ) : (
+          <Pressable
+            onPress={() => setTipDismissed(false)}
+            style={{ marginBottom: spacing.md, minHeight: 48, justifyContent: 'center' }}
+            accessibilityRole="button"
+            accessibilityLabel="Güvenlik ipuçlarını göster"
+          >
+            <AppText variant="caption" style={{ color: colors.offer }}>
+              Güvenlik ipuçları
+            </AppText>
+          </Pressable>
+        )}
 
-        <Surface style={styles.tip}>
-          <AppText variant="label" style={{ color: colors.muted, marginBottom: 4 }}>
-            Güven ipucu
+        {pendingOps > 0 ? (
+          <AppText variant="caption" style={styles.note}>
+            Çevrimdışı yapılan işlemler bağlantı gelince birleşir.
           </AppText>
-          <AppText variant="caption" style={{ lineHeight: 20 }}>
-            {ownerPickedHelper
-              ? 'İlk buluşmada yanınızda birini getirebilir veya site ortak alanında görüşebilirsiniz. Sorun yaşarsanız ilanı tamamlandı yapıp yeni ilan açın.'
-              : 'Tanışmadığınız komşuyla kalabalık, aydınlık bir yerde buluşun. Telefon numarası kartta yok; yanıt uygulama içinden gelir.'}
-          </AppText>
-        </Surface>
-        <AppText variant="caption" style={styles.note}>
-          Durum Açık → Yanıtlandı → Tamamlandı; çevrimdışı işlemler bağlanınca birleşir.
-        </AppText>
+        ) : null}
       </ScrollView>
+
+      <Modal
+        visible={moreOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMoreOpen(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setMoreOpen(false)}>
+          <View style={styles.modalCard}>
+            <AppText variant="headline" style={{ marginBottom: spacing.sm }}>
+              Diğer
+            </AppText>
+            <Pressable
+              style={styles.menuRow}
+              onPress={() => {
+                setMoreOpen(false);
+                onShare();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Paylaş"
+            >
+              <Ionicons name="share-outline" size={20} color={colors.ink} />
+              <AppText variant="bodyStrong" style={{ marginLeft: 10 }} numberOfLines={1}>
+                Paylaş
+              </AppText>
+            </Pressable>
+            <Pressable
+              style={styles.menuRow}
+              onPress={() => openReport('listing', item.id, item.title)}
+              accessibilityRole="button"
+              accessibilityLabel="Şikâyet et"
+            >
+              <Ionicons name="flag-outline" size={20} color={colors.ink} />
+              <AppText variant="bodyStrong" style={{ marginLeft: 10 }} numberOfLines={1}>
+                Şikâyet et
+              </AppText>
+            </Pressable>
+            {!isOwner ? (
+              <Pressable
+                style={styles.menuRow}
+                onPress={() => {
+                  setMoreOpen(false);
+                  confirmBlockAuthor();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Kullanıcıyı engelle"
+              >
+                <Ionicons name="ban-outline" size={20} color={colors.danger} />
+                <AppText
+                  variant="bodyStrong"
+                  style={{ marginLeft: 10, color: colors.danger }}
+                  numberOfLines={1}
+                >
+                  Engelle
+                </AppText>
+              </Pressable>
+            ) : null}
+            <View style={{ marginTop: spacing.sm }}>
+              <SecondaryButton label="Kapat" onPress={() => setMoreOpen(false)} />
+            </View>
+          </View>
+        </Pressable>
+      </Modal>
 
       <Modal
         visible={reportOpen}
@@ -568,11 +695,41 @@ export default function IlanDetayScreen() {
             <AppText variant="caption" style={{ marginBottom: spacing.sm, lineHeight: 20 }}>
               {reportTarget?.label ?? 'İçerik'}
             </AppText>
+            <View style={styles.reasonWrap}>
+              {REPORT_REASONS.map((r) => (
+                <Pressable
+                  key={r}
+                  onPress={() => setReportReasonKey(r)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: reportReasonKey === r }}
+                  accessibilityLabel={`Şikâyet nedeni: ${r}`}
+                  style={[
+                    styles.reasonChip,
+                    reportReasonKey === r && styles.reasonChipOn,
+                  ]}
+                >
+                  <AppText
+                    variant="caption"
+                    numberOfLines={1}
+                    style={{
+                      fontFamily: 'Inter_600SemiBold',
+                      color: reportReasonKey === r ? colors.white : colors.ink,
+                    }}
+                  >
+                    {r}
+                  </AppText>
+                </Pressable>
+              ))}
+            </View>
             <TextInput
               style={styles.input}
               value={reportReason}
               onChangeText={setReportReason}
-              placeholder="Kısaca sorunu anlat…"
+              placeholder={
+                reportReasonKey === 'Diğer' || !reportReasonKey
+                  ? 'Kısaca sorunu anlat…'
+                  : 'İsteğe bağlı not…'
+              }
               placeholderTextColor={colors.mutedSoft}
               multiline
               accessibilityLabel="Şikâyet nedeni"
@@ -608,6 +765,8 @@ const styles = StyleSheet.create({
   wrap: { padding: spacing.lg, backgroundColor: colors.canvas, paddingBottom: 48 },
   badge: {
     alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radii.sm,
@@ -636,7 +795,38 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', gap: 10 },
   tip: { marginBottom: spacing.md, shadowOpacity: 0, elevation: 0 },
-  note: { lineHeight: 18 },
+  tipHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  note: { lineHeight: 18, marginBottom: spacing.md },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
+    paddingVertical: 4,
+  },
+  reasonWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: spacing.sm,
+  },
+  reasonChip: {
+    minHeight: 48,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.white,
+    justifyContent: 'center',
+  },
+  reasonChipOn: {
+    backgroundColor: colors.ink,
+    borderColor: colors.ink,
+  },
   pendingBanner: {
     backgroundColor: colors.needBg,
     borderRadius: radii.md,
