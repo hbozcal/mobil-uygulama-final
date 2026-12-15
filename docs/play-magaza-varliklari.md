@@ -12,16 +12,20 @@ Mahallende ihtiyaç ve teklif — numarasız, komşuna yakın.
 **Uzun açıklama:**
 KomşuKapısı, mahalle içi ihtiyaç ve teklif ilanlarını WhatsApp kaosundan çıkarır.
 İhtiyaç turuncu, teklif yeşil. Telefon numarası ilan formunda yoktur; yanıtlar uygulama içinde kalır.
-Çevrimdışı taslaklar bağlantı gelince yayınlanır. Mahalle davet kodu ile doğrulama, şikâyet ve engelleme ile topluluk güveni desteklenir.
+**Gelen kutusu** sekmesinde kabul edilen yardımlaşmaları ve okunmamış yanıtları takip edebilirsin.
+Çevrimdışı taslaklar bağlantı gelince yayınlanır. İlk açılışta **KVKK / gizlilik** onayı; şikâyet ve engelleme ile topluluk güveni.
+Afet durumunda mahalle için bilgi banner’ı (isteğe bağlı mod).
 
-**Kategori:** Sosyal / Yerel
+**Kategori:** Seyahat ve Yerel (Play Console — CSAE uyumu)
+
+**ASO:** `docs/hafta-5-aso.md`
 
 ## Görseller
 
 Mevcut ikonlar: `app/assets/icon.png`, adaptive icon set.
 Play için ayrıca hazırlanmalı:
 - Özellik grafiği 1024×500
-- Telefon ekran görüntüleri (en az 2): Mahalle akışı, İlan ver, İlan detay
+- Telefon ekran görüntüleri (en az 2): Mahalle akışı, İlan ver, **Gelen kutusu** veya İlan detay + yanıt
 
 ## Gizlilik
 

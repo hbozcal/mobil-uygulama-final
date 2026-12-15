@@ -182,12 +182,16 @@ export const tr = {
     completed: 'Tamamlandı',
     a11y: 'Durum: {{label}}',
   },
+  session: {
+    defaultDisplayName: 'Komşu',
+  },
   tabs: {
     homeTitle: 'KomşuKapısı',
     mahalle: 'Mahalle',
     ilanVer: 'İlan ver',
-    inbox: 'Gelen',
+    inbox: 'Gelen kutusu',
     ilanlarim: 'İlanlarım',
+    inboxBadgeA11y: 'Gelen kutusunda {{count}} okunmamış',
   },
   stack: {
     kvkk: 'Gizlilik / KVKK',

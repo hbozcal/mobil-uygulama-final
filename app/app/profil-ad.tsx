@@ -7,6 +7,7 @@ import { AppText, Field, PrimaryButton, Surface } from '../src/components/ui';
 import { t } from '../src/i18n';
 import {
   getSession,
+  isPlaceholderDisplayName,
   needsDisplayNameSetup,
   nextOnboardingHref,
   updateSession,
@@ -25,7 +26,7 @@ export default function ProfilAdScreen() {
     (async () => {
       const s = await getSession();
       setSession(s);
-      if (s.displayName && s.displayName !== 'Komşu') {
+      if (s.displayName && !isPlaceholderDisplayName(s.displayName)) {
         setName(s.displayName);
       }
     })();

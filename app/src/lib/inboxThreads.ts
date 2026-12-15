@@ -45,3 +45,9 @@ export async function unreadCountsForOwnedListings(
   ]);
   return unreadMapForOwned(uid, owned, responses, lastSeen);
 }
+
+/** Gelen kutusu sekmesi için toplam okunmamış yanıt sayısı. */
+export async function totalInboxUnread(uid: string, mahalleId: string): Promise<number> {
+  const threads = await listInboxThreads(uid, mahalleId);
+  return threads.reduce((sum, th) => sum + th.unread, 0);
+}

@@ -176,12 +176,16 @@ export const ar = {
     completed: "مكتمل",
     a11y: "الحالة: {{label}}",
   },
+  session: {
+    defaultDisplayName: "جار",
+  },
   tabs: {
     homeTitle: "KomşuKapısı",
     mahalle: "الحي",
     ilanVer: "انشر",
     inbox: "الوارد",
     ilanlarim: "إعلاناتي",
+    inboxBadgeA11y: "{{count}} غير مقروء في الوارد",
   },
   stack: {
     kvkk: "الخصوصية / KVKK",

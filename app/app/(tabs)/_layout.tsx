@@ -1,10 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Redirect, Tabs } from 'expo-router';
+import { Redirect, Tabs, useFocusEffect } from 'expo-router';
 import type { ComponentProps } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppBootstrap } from '../../src/hooks/useAppBootstrap';
 import { t } from '../../src/i18n';
+import { totalInboxUnread } from '../../src/lib/inboxThreads';
 import { nextOnboardingHref } from '../../src/lib/session';
 import { useUiLocale } from '../../src/store/localeStore';
 import { colors, elevation, touch } from '../../src/theme';
@@ -36,12 +38,29 @@ function TabIcon({
 export default function TabsLayout() {
   const { ready, session, error } = useAppBootstrap();
   const insets = useSafeAreaInsets();
+  const [inboxUnread, setInboxUnread] = useState(0);
   // Locale değişince tab başlıkları yenilensin
   useUiLocale((s) => s.locale);
 
+  useFocusEffect(
+    useCallback(() => {
+      if (!session?.uid || !session.mahalleId) {
+        setInboxUnread(0);
+        return;
+      }
+      let alive = true;
+      void totalInboxUnread(session.uid, session.mahalleId).then((n) => {
+        if (alive) setInboxUnread(n);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [session]),
+  );
+
   if (error) {
     return (
-      <View style={styles.gate}>
+      <View style={styles.gate} accessibilityRole="alert">
         <Text style={{ color: colors.danger, fontFamily: 'Inter_600SemiBold' }}>{error}</Text>
       </View>
     );
@@ -49,7 +68,7 @@ export default function TabsLayout() {
 
   if (!ready || !session) {
     return (
-      <View style={styles.gate}>
+      <View style={styles.gate} accessibilityLabel={t('common.loading')}>
         <ActivityIndicator color={colors.ink} />
       </View>
     );
@@ -123,7 +142,11 @@ export default function TabsLayout() {
         options={{
           title: t('tabs.inbox'),
           tabBarLabel: t('tabs.inbox'),
-          tabBarAccessibilityLabel: t('tabs.inbox'),
+          tabBarAccessibilityLabel:
+            inboxUnread > 0
+              ? t('tabs.inboxBadgeA11y', { count: String(inboxUnread > 9 ? '9+' : inboxUnread) })
+              : t('tabs.inbox'),
+          tabBarBadge: inboxUnread > 0 ? (inboxUnread > 9 ? '9+' : inboxUnread) : undefined,
           tabBarIcon: ({ focused }) => (
             <TabIcon
               focused={focused}

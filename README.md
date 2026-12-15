@@ -17,7 +17,7 @@ WhatsApp / Telegram mahalle gruplarında “matkap lazım”, “merdiven var”
 | Depo | [github.com/hbozcal/mobil-uygulama-final](https://github.com/hbozcal/mobil-uygulama-final) |
 | Figma | [HCI Premium — 6 ekran + prototip](https://www.figma.com/design/5S1tVJ48VMAsR8FPHgC5ZG/Untitled) |
 | Sürüm | `1.0.0` (ders prototipi) |
-| Durum | Hafta 4 çekirdek 2 + Faz 1–5 · **Kapalı test Alpha Etkin (1.0.1)** · 14 gün opt-in açık |
+| Durum | Hafta 5 teslim seti · **Kapalı test Alpha Etkin (1.0.1)** · ≥12 opt-in · 14 gün takip |
 
 ---
 
@@ -492,7 +492,7 @@ Yerel `gradlew bundleRelease` bu Windows ortamında uzun yol / NDK / CMake hatal
 | Kamera | İzin ver → foto ekle → yayınla |
 | Erişilebilirlik | 48dp hedefler, label/role, tür kontrastı |
 
-Otomatik birim test paketi henüz eklenmemiştir (Hafta 5 test planı).
+Vitest birim paketi: `cd app && npm test` (**25** test). Manuel senaryolar: `docs/hafta-5-test-plan.md`.
 
 ---
 
@@ -508,6 +508,7 @@ Otomatik birim test paketi henüz eklenmemiştir (Hafta 5 test planı).
 | [docs/hafta-2-rapor.md](docs/hafta-2-rapor.md) · [PDF](docs/Hafta-2-Rapor.pdf) | Wireframe, mimari, rakip, açılış |
 | [docs/hafta-3-rapor.md](docs/hafta-3-rapor.md) · [PDF](docs/Hafta-3-Rapor.pdf) | Çekirdek + kısıt + dil tercihi + Play/imza |
 | [docs/hafta-4-rapor.md](docs/hafta-4-rapor.md) · [PDF](docs/Hafta-4-Rapor.pdf) | Çekirdek 2 + AI sorgulama + kapalı test Alpha |
+| [docs/hafta-5-rapor.md](docs/hafta-5-rapor.md) | Test planı, hata listesi, mağaza, ASO, tanıtım (T1–T5) |
 | [docs/ai-gunlugu.md](docs/ai-gunlugu.md) | AI günlük tablosu (eski satırlar silinmez) |
 | [docs/hci-shneiderman.md](docs/hci-shneiderman.md) | Shneiderman 8 kural eşlemesi |
 | [docs/ajan-tartisma.md](docs/ajan-tartisma.md) · [hafta3](docs/ajan-tartisma-hafta3.md) | Ajan uzlaşı notları |
@@ -529,7 +530,7 @@ Otomatik birim test paketi henüz eklenmemiştir (Hafta 5 test planı).
 | 2 | HCI, mimari, Figma, açılış | Tamam |
 | 3 | Çekirdek özellik 1 + kısıt + Play yolu + UI DS | Tamam |
 | 4 | Çekirdek özellik 2 + AI kod sorgulama + kapalı test | Tamam · **Alpha 1.0.1 Etkin** · opt-in/14g açık |
-| 5 | Test planı, mağaza sayfası, ASO | Planlı |
+| 5 | Test planı, hata listesi, mağaza, ASO, tanıtım | **Tamam** · `docs/hafta-5-rapor.md` |
 | 6 | Kod donması, final paket, savunma | Planlı |
 
 ---

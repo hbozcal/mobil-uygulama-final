@@ -6,8 +6,21 @@ import { reportSilent } from './reportError';
 import { clearAuthToken, getAuthToken, setAuthToken } from './secureSecrets';
 import { emitSession } from './sessionBus';
 import type { Session } from '../types';
+import { t } from '../i18n';
 
 const KEY = 'session_v1';
+
+/** Varsayılan / yer tutucu görünen ad (eski kayıtlarda sabit "Komşu" olabilir). */
+export function isPlaceholderDisplayName(name: string | undefined | null): boolean {
+  const n = (name ?? '').trim();
+  if (n.length < 2) return true;
+  if (n === 'Komşu') return true;
+  try {
+    return n === t('session.defaultDisplayName');
+  } catch {
+    return false;
+  }
+}
 
 function uid() {
   return `u_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -15,8 +28,7 @@ function uid() {
 
 export function needsDisplayNameSetup(session: Session): boolean {
   if (session.displayNameSet) return false;
-  const name = session.displayName?.trim() ?? '';
-  return name.length < 2 || name === 'Komşu';
+  return isPlaceholderDisplayName(session.displayName);
 }
 
 /** Faz: e-posta doğrulama zorunlu */
@@ -158,6 +170,8 @@ export async function getSession(): Promise<Session> {
   if (existing) return existing;
   const session: Session = {
     uid: uid(),
+    // Kalıcı varsayılan; isPlaceholderDisplayName eski kayıtları ve i18n yer tutucuyu tanır
+     
     displayName: 'Komşu',
     mahalleId: null,
   };

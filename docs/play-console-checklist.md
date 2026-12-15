@@ -73,12 +73,14 @@ Kalan (elle): Yayınlama özeti → **incelemeye gönder** (hızlı kontrol biti
 | Şifreleme | HTTPS (uzak kullanılırsa) + SecureStore token |
 | Silme isteği | Uygulama silinince yerel veri; uygulama içi silme Faz 10 pending |
 
-## 7. Mağaza girişi (kısa)
+## 7. Mağaza girişi (kısa) — Hafta 5 güncelleme
 
-- Kısa açıklama: `Mahallede ihtiyaç ve teklif; WhatsApp’ta kaybolmadan.`
-- Tam açıklama: README’deki “Neden” özeti.
+- Metinler (kısa/uzun): `docs/play-magaza-varliklari.md`
+- Kısa: `Mahallende ihtiyaç ve teklif — numarasız, komşuna yakın.`
+- Uzun: gelen kutusu, KVKK, çevrimdışı taslak, afet banner (varsa)
+- ASO anahtar kelimeler: `docs/hafta-5-aso.md`
 - İkon: `app/assets/icon.png`
-- Telefon SS: `docs/kanit/hafta3-0*.png` (en az 2)
+- Telefon SS: `docs/kanit/hafta3-0*.png` + mümkünse gelen kutusu ekranı (en az 2)
 
 ## 8. Dahili test + AAB (kritik kanıt)
 

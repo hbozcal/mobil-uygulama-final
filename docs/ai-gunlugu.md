@@ -29,3 +29,8 @@ Eski satırlar silinmez.
 | 4 | Play kategori | Sosyal / topluluk | CSAE engeli; yayın kilit | Seyahat ve Yerel + beyanlar | Kapalı test açılsın |
 | 4 | Play otomasyon | Cursor/Playwright tarayıcı | Opera şartı; oturum kopması | Opera GX CDP :9222 ham DevTools | Hocanın kanıt yolu |
 | 4 | Favori/paylaşım | Sunucu favori tablosu | Gereksiz backend karmaşı | Yerel favori + `komsukapisi://ilan/{id}` | Faz 5 cilalama |
+| 5 | Hafta 5 teslim | ISO 9241 sunum + test dokümanları | H5 sunum ayrı ders; ISO depo dışı | Yalnız R5+T1–T5: test planı, 3 fix, ASO, tanıtım | Puan tablosu uygulama projesi |
+| 5 | T2 rozet | Tab badge her sekmede sayaç | Gelen kutusu okunmamış gizli kalıyordu | `totalInboxUnread` + `tabBarBadge` | Testçi geri bildirimi |
+| 5 | T2 i18n ad | Sabit `Komşu` kontrolü | EN/AR yer tutucu tutarsız | `isPlaceholderDisplayName` + `session.defaultDisplayName` | Çok dilli onboarding |
+| 5 | Test planı | 5 senaryo yeterli | Hoca ≥8 şartı | 10 senaryolu `hafta-5-test-plan.md` | T1 tam puan |
+| 5 | 14 gün takip | Play API yok | Süreyi otomatik okuyamıyoruz | `kapali-test-14gun-takip.md` + Opera tester sayımı | Üretim kilidi şeffaf |

@@ -184,12 +184,16 @@ export const en = {
     completed: 'Completed',
     a11y: 'Status: {{label}}',
   },
+  session: {
+    defaultDisplayName: 'Neighbor',
+  },
   tabs: {
     homeTitle: 'KomşuKapısı',
     mahalle: 'Neighborhood',
     ilanVer: 'Post',
     inbox: 'Inbox',
     ilanlarim: 'My posts',
+    inboxBadgeA11y: '{{count}} unread in inbox',
   },
   stack: {
     kvkk: 'Privacy / KVKK',
