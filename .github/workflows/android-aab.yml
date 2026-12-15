@@ -35,6 +35,9 @@ jobs:
         run: npm ci
 
       - name: Expo prebuild
+        env:
+          ANDROID_VERSION_CODE: '3'
+          EAS_BUILD_PROFILE: production
         run: npx expo prebuild -p android --no-install
 
       - name: Align SDK levels for CI
