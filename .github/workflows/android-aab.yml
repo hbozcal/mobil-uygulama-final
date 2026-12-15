@@ -37,7 +37,7 @@ jobs:
       - name: Expo prebuild
         working-directory: app
         env:
-          ANDROID_VERSION_CODE: '4'
+          ANDROID_VERSION_CODE: '5'
           EAS_BUILD_PROFILE: production
           HUSKY: '0'
         run: npx expo prebuild -p android --no-install

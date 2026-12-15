@@ -17,7 +17,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "ANDROID_VERSION_CODE": "3",
+        "ANDROID_VERSION_CODE": "5",
         "EAS_UPDATE_CHANNEL": "preview"
       }
     },
@@ -29,7 +29,7 @@
       },
       "autoIncrement": true,
       "env": {
-        "ANDROID_VERSION_CODE": "3",
+        "ANDROID_VERSION_CODE": "5",
         "EAS_UPDATE_CHANNEL": "production"
       }
     }
