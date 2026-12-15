@@ -17,7 +17,7 @@ module.exports = {
     },
     android: {
       ...appJson.expo.android,
-      versionCode: Number(process.env.ANDROID_VERSION_CODE || 3),
+      versionCode: Number(process.env.ANDROID_VERSION_CODE || 4),
       // Play: üretimde HTTPS sync; cleartext yalnızca lokal demoda
       usesCleartextTraffic: !isProd,
     },

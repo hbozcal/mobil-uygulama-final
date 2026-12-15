@@ -13,11 +13,15 @@
     "test": "turbo run test",
     "verify": "turbo run lint typecheck test",
     "secrets:scan": "gitleaks detect --source . -c .gitleaks.toml --no-git || gitleaks detect --source . -c .gitleaks.toml",
-    "start": "npm run start -w @komsukapisi/mobile"
+    "start": "npm run start -w @komsukapisi/mobile",
+    "opera:cdp": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/opera-cdp-start.ps1",
+    "opera:cdp:restart": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/opera-cdp-start.ps1 -ForceRestart",
+    "play:upload-aab": "node scripts/play-upload-alpha-aab.cjs"
   },
   "devDependencies": {
     "husky": "^9.1.7",
     "lint-staged": "^15.5.2",
+    "playwright": "^1.57.0",
     "turbo": "^2.5.4"
   },
   "lint-staged": {
