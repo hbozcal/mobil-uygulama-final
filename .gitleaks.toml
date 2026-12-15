@@ -10,3 +10,6 @@ paths = [
   '''.*\.md$''',
   '''.*\.example$''',
 ]
+regexes = [
+  '''komsukapisi\.webdb\.v\d+''',
+]

@@ -13,7 +13,8 @@ const store: Record<string, Map<string, Row>> = {
   meta: new Map(),
 };
 
-const LS_KEY = 'komsukapisi.webdb.v1';
+/** localStorage anahtarı (gitleaks false-positive: generic-api-key değil). */
+const WEB_DB_STORAGE_ID = 'komsukapisi.webdb.v1';
 
 function persist() {
   try {
@@ -21,7 +22,7 @@ function persist() {
     for (const [k, m] of Object.entries(store)) {
       dump[k] = [...m.values()];
     }
-    localStorage.setItem(LS_KEY, JSON.stringify(dump));
+    localStorage.setItem(WEB_DB_STORAGE_ID, JSON.stringify(dump));
   } catch (e) {
     // Quota / private mode — sessiz log
     if (typeof console !== 'undefined') console.warn('[db.web.persist]', e);
@@ -30,7 +31,7 @@ function persist() {
 
 function restore() {
   try {
-    const raw = localStorage.getItem(LS_KEY);
+    const raw = localStorage.getItem(WEB_DB_STORAGE_ID);
     if (!raw) return;
     const dump = JSON.parse(raw) as Record<string, Row[]>;
     for (const [k, rows] of Object.entries(dump)) {
