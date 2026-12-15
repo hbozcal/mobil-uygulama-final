@@ -1,25 +1,28 @@
 # Play Console — AAB yükleme
 
-## Güncel sürüm (master) — yükle bunu
+## Güncel durum (15.12.2026)
 
-- Hedef kanal: **Kapalı test (Alpha)** — üretim ~**24.12.2026** (14 gün) sonrası
-- Sürüm adı: **1.0.2** / `versionCode` **4** (Play: kod **3** daha önce kullanıldı → 4’e yükseltildi)
-- CI (kod 3 AAB, referans): https://github.com/hbozcal/mobil-uygulama-final/actions/runs/49580502161  
-- Yerel (kod 3, Play reddetti): `docs/kanit/releases/komsukapisi-1.0.2.aab`
-- Hedef: yeni CI AAB (kod **4**) → aynı yola kaydet / Alpha taslağa yükle
+- Hedef: **Kapalı test (Alpha)** — üretim ~**24.12.2026** kilitli
+- Sürüm adı: **1.0.2** / Play artifact **versionCode 4** (kod 3 ve 4 kitaplıkta)
+- CI (kod 4): https://github.com/hbozcal/mobil-uygulama-final/actions/runs/49592790164 ✓  
+- Yerel AAB: `docs/kanit/releases/komsukapisi-1.0.2.aab` (SHA256 `2E211D03…55BF31`)
+- Taslak: [releases/3/prepare](https://play.google.com/console/u/8/developers/5744858189080993440/app/4974650314963862908/tracks/4700629398196686445/releases/3/prepare)  
+  Sürüm notları dolduruldu; **paket satırı eksik** → kitaplıktan **4 / 1.0.2** eklenmeli
 
-Önceki **1.0.1** (versionCode 2) Alpha’da yayında.
+## Senin tek tık / 1 dk (zorunlu)
 
-## Manuel yükleme
+1. Aç: [Alpha prepare #3](https://play.google.com/console/u/8/developers/5744858189080993440/app/4974650314963862908/tracks/4700629398196686445/releases/3/prepare) (`u/8`)
+2. Hata satırı varsa **clear** ile sil; **Kitaplıktan ekle** → satır **4 · 1.0.2** → **Sürüme ekle**
+3. **İleri** → uyarıyı (cihaz kataloğu) oku → **Kaydet** (Yayınlama özetine) → Alpha’da kullanıma sun  
+   (Üretim değil.)
 
-1. Taslak: [releases/2/prepare](https://play.google.com/console/u/8/developers/5744858189080993440/app/4974650314963862908/tracks/4700629398196686445/releases/2/prepare) — hatalı `komsukapisi-1.0.2.aab` (kod 3) satırını **sil**
-2. Yeni AAB (kod 4) yükle → not: `1.0.2 — gelen kutusu rozeti, KVKK, afet banner, tr/en/ar, mahalle yarıçap`
-3. **Taslak olarak kaydet** → **İleri** → incelemeye gönder / kanalda yayınla (**üretim değil**)
-
-Otomasyon: Opera `--remote-debugging-port=9222` + `node scripts/play-upload-alpha-cdp.cjs`
+Alternatif dosya yolu (gerekirse):  
+`C:\Users\bozca\Desktop\mobil-uygulama-final\docs\kanit\releases\komsukapisi-1.0.2.aab`  
+Not: kod 4 zaten kitaplıkta; yeniden yüklemek “sürüm kodu kullanıldı” verir → kitaplık kullan.
 
 ## Önemli
 
 1. Yalnızca `.aab` · paket `com.hbozcal.komsukapisi`
-2. Üretim ~24.12.2026 kilitli; yalnız Kapalı test (Alpha)
+2. Üretim ~24.12.2026; yalnız Kapalı test (Alpha)
 3. EAS CLI yerel kırık — GitHub Actions `Android AAB`
+4. CDP: `npm run opera:cdp` sonra `node scripts/play-upload-alpha-cdp.cjs` (kırılgan)
