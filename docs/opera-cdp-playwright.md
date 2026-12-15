@@ -24,7 +24,11 @@ Opera GX’te Playwright `connectOverCDP` **20 sn timeout** ile sık düşer; **
    ```
    Varsayılan dosya: `docs/kanit/releases/komsukapisi-1.0.2.aab`
 
-3. Playwright bağımlılığı: kök `devDependencies.playwright` (CI/app’e karışmaz).
+3. Playwright (lokal, bir kez):
+   ```bash
+   npm i -D playwright
+   ```
+   AAB CI’ye bulaşmaz; `optionalDependencies` / lokal install.
 
 ## Kontrol
 

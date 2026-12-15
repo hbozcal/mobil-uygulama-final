@@ -31,7 +31,8 @@ jobs:
       - name: Install deps
         env:
           HUSKY: '0'
-        run: npm ci
+        # Playwright yalnız lokal Play upload için; AAB CI’ye gerekmez
+        run: npm ci --omit=optional
 
       - name: Expo prebuild
         working-directory: app
