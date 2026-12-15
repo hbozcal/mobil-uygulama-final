@@ -1,42 +1,36 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Redirect, Tabs } from 'expo-router';
+import { Redirect, Tabs, useFocusEffect } from 'expo-router';
 import type { ComponentProps } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppBootstrap } from '../../src/hooks/useAppBootstrap';
-import { colors, elevation, radii, touch } from '../../src/theme';
+import { t } from '../../src/i18n';
+import { totalInboxUnread } from '../../src/lib/inboxThreads';
+import { nextOnboardingHref } from '../../src/lib/session';
+import { useUiLocale } from '../../src/store/localeStore';
+import { colors, elevation, touch } from '../../src/theme';
 
 /**
- * Footer / tab bar — 21st Bottom Menu (icon + label) + Origin UI icon tabs.
- * Mahalle · İlan ver · İlanlarım
+ * Tab bar: ikon yalnız tabBarIcon'da (label içine koyma → tofu / çift ikon).
+ * Referans: 21st.dev Bottom Nav Bar (icon+label, safe-area).
+ * https://21st.dev/@arunachalam/components/bottom-nav-bar
  */
 type TabIconName = ComponentProps<typeof Ionicons>['name'];
 
-function TabItem({
-  label,
+function TabIcon({
   focused,
   icon,
   iconFocused,
 }: {
-  label: string;
   focused: boolean;
   icon: TabIconName;
   iconFocused: TabIconName;
 }) {
   const tint = focused ? colors.ink : colors.mutedSoft;
   return (
-    <View style={styles.tabItem}>
-      <View style={[styles.iconWell, focused && styles.iconWellOn]}>
-        <Ionicons name={focused ? iconFocused : icon} size={22} color={tint} />
-      </View>
-      <Text
-        style={[styles.tabText, { color: tint }]}
-        accessibilityElementsHidden
-        importantForAccessibility="no"
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
+    <View style={[styles.iconWell, focused && styles.iconWellOn]}>
+      <Ionicons name={focused ? iconFocused : icon} size={22} color={tint} />
     </View>
   );
 }
@@ -44,10 +38,29 @@ function TabItem({
 export default function TabsLayout() {
   const { ready, session, error } = useAppBootstrap();
   const insets = useSafeAreaInsets();
+  const [inboxUnread, setInboxUnread] = useState(0);
+  // Locale değişince tab başlıkları yenilensin
+  useUiLocale((s) => s.locale);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!session?.uid || !session.mahalleId) {
+        setInboxUnread(0);
+        return;
+      }
+      let alive = true;
+      void totalInboxUnread(session.uid, session.mahalleId).then((n) => {
+        if (alive) setInboxUnread(n);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [session]),
+  );
 
   if (error) {
     return (
-      <View style={styles.gate}>
+      <View style={styles.gate} accessibilityRole="alert">
         <Text style={{ color: colors.danger, fontFamily: 'Inter_600SemiBold' }}>{error}</Text>
       </View>
     );
@@ -55,17 +68,19 @@ export default function TabsLayout() {
 
   if (!ready || !session) {
     return (
-      <View style={styles.gate}>
+      <View style={styles.gate} accessibilityLabel={t('common.loading')}>
         <ActivityIndicator color={colors.ink} />
       </View>
     );
   }
 
-  if (!session.mahalleId) {
-    return <Redirect href="/mahalle-sec" />;
+  const gate = nextOnboardingHref(session);
+  if (gate !== '/(tabs)') {
+    return <Redirect href={gate} />;
   }
 
-  const tabBarHeight = 64 + Math.max(insets.bottom, 8);
+  const bottomPad = Math.max(insets.bottom, 10);
+  const tabBarHeight = 56 + bottomPad;
 
   return (
     <Tabs
@@ -80,38 +95,41 @@ export default function TabsLayout() {
           borderTopWidth: StyleSheet.hairlineWidth,
           height: tabBarHeight,
           paddingTop: 6,
-          paddingBottom: Math.max(insets.bottom, 8),
+          paddingBottom: bottomPad,
           ...elevation.card,
         },
         tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.mutedSoft,
         tabBarShowLabel: true,
+        tabBarLabelStyle: {
+          fontFamily: 'Inter_600SemiBold',
+          fontSize: 11,
+          lineHeight: 14,
+          marginBottom: 0,
+        },
+        tabBarIconStyle: { marginTop: 2 },
         sceneStyle: { backgroundColor: colors.canvas },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'KomşuKapısı',
-          tabBarAccessibilityLabel: 'Mahalle',
-          tabBarLabel: ({ focused }) => (
-            <TabItem
-              label="Mahalle"
-              focused={focused}
-              icon="home-outline"
-              iconFocused="home"
-            />
+          title: t('tabs.homeTitle'),
+          tabBarLabel: t('tabs.mahalle'),
+          tabBarAccessibilityLabel: t('tabs.mahalle'),
+          tabBarIcon: ({ focused }) => (
+            <TabIcon focused={focused} icon="home-outline" iconFocused="home" />
           ),
         }}
       />
       <Tabs.Screen
         name="ilan-ver"
         options={{
-          title: 'İlan ver',
-          tabBarAccessibilityLabel: 'İlan ver',
-          tabBarLabel: ({ focused }) => (
-            <TabItem
-              label="İlan ver"
+          title: t('tabs.ilanVer'),
+          tabBarLabel: t('tabs.ilanVer'),
+          tabBarAccessibilityLabel: t('tabs.ilanVer'),
+          tabBarIcon: ({ focused }) => (
+            <TabIcon
               focused={focused}
               icon="add-circle-outline"
               iconFocused="add-circle"
@@ -120,17 +138,32 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="gelen-kutusu"
+        options={{
+          title: t('tabs.inbox'),
+          tabBarLabel: t('tabs.inbox'),
+          tabBarAccessibilityLabel:
+            inboxUnread > 0
+              ? t('tabs.inboxBadgeA11y', { count: String(inboxUnread > 9 ? '9+' : inboxUnread) })
+              : t('tabs.inbox'),
+          tabBarBadge: inboxUnread > 0 ? (inboxUnread > 9 ? '9+' : inboxUnread) : undefined,
+          tabBarIcon: ({ focused }) => (
+            <TabIcon
+              focused={focused}
+              icon="chatbubbles-outline"
+              iconFocused="chatbubbles"
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="ilanlarim"
         options={{
-          title: 'İlanlarım',
-          tabBarAccessibilityLabel: 'İlanlarım',
-          tabBarLabel: ({ focused }) => (
-            <TabItem
-              label="İlanlarım"
-              focused={focused}
-              icon="person-outline"
-              iconFocused="person"
-            />
+          title: t('tabs.ilanlarim'),
+          tabBarLabel: t('tabs.ilanlarim'),
+          tabBarAccessibilityLabel: t('tabs.ilanlarim'),
+          tabBarIcon: ({ focused }) => (
+            <TabIcon focused={focused} icon="person-outline" iconFocused="person" />
           ),
         }}
       />
@@ -145,26 +178,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.canvas,
   },
-  tabItem: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: touch.min,
-    minWidth: 72,
-    gap: 2,
-  },
   iconWell: {
     width: 40,
     height: 28,
-    borderRadius: radii.md,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+    minWidth: touch.icon,
   },
   iconWellOn: {
     backgroundColor: colors.soft,
-  },
-  tabText: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 11,
-    lineHeight: 14,
   },
 });

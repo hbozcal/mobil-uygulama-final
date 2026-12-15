@@ -22,3 +22,15 @@ Eski satırlar silinmez.
 | 3 | Kanıt görselleri | Cihaz SS zorunlu | Emulator/adb yok | Playwright ile akış kanıt PNG seti (`docs/kanit/`) | Rapor 3 görsel kanıtı |
 | 3 | Dil tercihi / Rapor 3 | Kotlin vs TS gerekçesi yaz | “Hepsi olur” genellemesi | TypeScript+Expo gerekçesini rapora + README’ye sabitledim; PDF ürettim | Hocanın dil tercihi maddesi |
 | 3 | Birleşik PDF | Hafta 1–3 tek dosya | Ayrı PDF’leri elle birleştir demek | Kapak + pypdf birleştirme scripti; `Hafta-1-2-3-Birlesik-Rapor.pdf` | Hocaya tek teslim paketi |
+| 4 | Çekirdek 2 kapsam | Mesaj odası + bildirim merkezi | Ayrı sohbet UI + push zorunlu | İlan detayında yanıt/kabul/tamamla; push iskelet | HCI bellek; telefon sızmasın |
+| 4 | Auth | Firebase Auth + client authorId | Spoof edilebilir kimlik | `POST /v1/session` Bearer; sunucu authorId | Temel güven (Faz 1) |
+| 4 | Sync çakışma | Last-write-wins her alanda | Tamamlandı geri açılabilir | Monoton durum + yanıt id birleşimi | Kısıt: durum geri gitmez |
+| 4 | AAB üretimi | Yalnız `eas build` | EAS login yok; Windows NDK kırılgan | GitHub Actions imzalı AAB 1.0.1 | Play yükleme kanıtı |
+| 4 | Play kategori | Sosyal / topluluk | CSAE engeli; yayın kilit | Seyahat ve Yerel + beyanlar | Kapalı test açılsın |
+| 4 | Play otomasyon | Cursor/Playwright tarayıcı | Opera şartı; oturum kopması | Opera GX CDP :9222 ham DevTools | Hocanın kanıt yolu |
+| 4 | Favori/paylaşım | Sunucu favori tablosu | Gereksiz backend karmaşı | Yerel favori + `komsukapisi://ilan/{id}` | Faz 5 cilalama |
+| 5 | Hafta 5 teslim | ISO 9241 sunum + test dokümanları | H5 sunum ayrı ders; ISO depo dışı | Yalnız R5+T1–T5: test planı, 3 fix, ASO, tanıtım | Puan tablosu uygulama projesi |
+| 5 | T2 rozet | Tab badge her sekmede sayaç | Gelen kutusu okunmamış gizli kalıyordu | `totalInboxUnread` + `tabBarBadge` | Testçi geri bildirimi |
+| 5 | T2 i18n ad | Sabit `Komşu` kontrolü | EN/AR yer tutucu tutarsız | `isPlaceholderDisplayName` + `session.defaultDisplayName` | Çok dilli onboarding |
+| 5 | Test planı | 5 senaryo yeterli | Hoca ≥8 şartı | 10 senaryolu `hafta-5-test-plan.md` | T1 tam puan |
+| 5 | 14 gün takip | Play API yok | Süreyi otomatik okuyamıyoruz | `kapali-test-14gun-takip.md` + Opera tester sayımı | Üretim kilidi şeffaf |

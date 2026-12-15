@@ -1,5 +1,6 @@
+import { apiFetch } from './apiClient';
 import { getEffectiveApiBaseUrl } from './apiConfig';
-import { apiFetchForm } from './apiClient';
+import { mediaUploadSchema } from './schemas';
 
 export type MediaUploadResult = {
   id: string;
@@ -22,7 +23,11 @@ export async function uploadMedia(localUri: string): Promise<MediaUploadResult> 
     type,
   } as unknown as Blob);
 
-  return apiFetchForm<MediaUploadResult>('/v1/media', form);
+  return apiFetch('/v1/media', {
+    method: 'POST',
+    body: form,
+    schema: mediaUploadSchema,
+  });
 }
 
 export function resolveMediaUrl(url: string): string {

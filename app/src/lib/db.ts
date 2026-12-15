@@ -1,10 +1,15 @@
-import * as SQLite from 'expo-sqlite';
+import { Platform } from 'react-native';
+import { runMigrations } from '../db/migrations';
+import type { AnyDb } from './dbTypes';
 
-let db: SQLite.SQLiteDatabase | null = null;
+export type { AnyDb } from './dbTypes';
 
-export async function getDb() {
-  if (db) return db;
-  db = await SQLite.openDatabaseAsync('komsukapisi.db');
+let nativeDb: AnyDb | null = null;
+
+async function openNativeDb(): Promise<AnyDb> {
+  if (nativeDb) return nativeDb;
+  const SQLite = await import('expo-sqlite');
+  const db = await SQLite.openDatabaseAsync('komsukapisi.db');
   await db.execAsync(`
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS listings (
@@ -44,34 +49,46 @@ export async function getDb() {
       op TEXT NOT NULL,
       payloadJson TEXT NOT NULL,
       createdAt INTEGER NOT NULL,
-      synced INTEGER NOT NULL DEFAULT 0
+      synced INTEGER NOT NULL DEFAULT 0,
+      idempotencyKey TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS meta (
       key TEXT PRIMARY KEY NOT NULL,
       value TEXT NOT NULL
     );
   `);
-  await migrate(db);
-  return db;
-}
-
-async function migrate(database: SQLite.SQLiteDatabase) {
-  const cols = await database.getAllAsync<{ name: string }>(`PRAGMA table_info(listings)`);
+  const cols = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(listings)`);
   const names = new Set(cols.map((c) => c.name));
   if (!names.has('updatedAt')) {
-    await database.execAsync(
+    await db.execAsync(
       `ALTER TABLE listings ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0`,
     );
-    await database.runAsync(
+    await db.runAsync(
       `UPDATE listings SET updatedAt = createdAt WHERE updatedAt = 0 OR updatedAt IS NULL`,
     );
   }
-  // Eski closed → completed
-  await database.runAsync(`UPDATE listings SET status = 'completed' WHERE status = 'closed'`);
+  await db.runAsync(`UPDATE listings SET status = 'completed' WHERE status = 'closed'`);
+  const anyDb = db as unknown as AnyDb;
+  await runMigrations(anyDb);
+  nativeDb = anyDb;
+  return nativeDb;
+}
+
+export async function getDb(): Promise<AnyDb> {
+  if (Platform.OS === 'web') {
+    const web = await import('./db.web');
+    return (await web.getDb()) as unknown as AnyDb;
+  }
+  return openNativeDb();
 }
 
 export async function metaGet(key: string): Promise<string | null> {
-  const database = await getDb();
+  if (Platform.OS === 'web') {
+    const web = await import('./db.web');
+    return web.metaGet(key);
+  }
+  const database = await openNativeDb();
   const row = await database.getFirstAsync<{ value: string }>(
     'SELECT value FROM meta WHERE key = ?',
     [key],
@@ -80,9 +97,13 @@ export async function metaGet(key: string): Promise<string | null> {
 }
 
 export async function metaSet(key: string, value: string) {
-  const database = await getDb();
-  await database.runAsync(
-    'INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)',
-    [key, value],
-  );
+  if (Platform.OS === 'web') {
+    const web = await import('./db.web');
+    return web.metaSet(key, value);
+  }
+  const database = await openNativeDb();
+  await database.runAsync('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', [
+    key,
+    value,
+  ]);
 }

@@ -50,3 +50,9 @@ Yerel imza: `app/credentials.json` + `eas.json` içinde `credentialsSource: loca
 - [ ] Dahili test SS
 
 Adım adım: [play-yukleme-adim-adim.md](play-yukleme-adim-adim.md)
+
+## OTA / kanallar (Faz 10 docs)
+
+- Profiller: `preview` → kanal `preview`, `production` → kanal `production` (`app/eas.json`)
+- OTA adımları, rollback, Sentry DSN: **[eas-ota.md](eas-ota.md)**
+- Ücretli `eas build` / `eas update` bu ortamda otomatik çalıştırılmaz; hesap sahibi elle.

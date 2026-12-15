@@ -4,7 +4,14 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Field, PrimaryButton, Surface } from '../src/components/ui';
-import { getSession, needsDisplayNameSetup, updateSession } from '../src/lib/session';
+import { t } from '../src/i18n';
+import {
+  getSession,
+  isPlaceholderDisplayName,
+  needsDisplayNameSetup,
+  nextOnboardingHref,
+  updateSession,
+} from '../src/lib/session';
 import { colors, radii, spacing } from '../src/theme';
 import type { Session } from '../src/types';
 
@@ -19,16 +26,14 @@ export default function ProfilAdScreen() {
     (async () => {
       const s = await getSession();
       setSession(s);
-      if (s.displayName && s.displayName !== 'Komşu') {
+      if (s.displayName && !isPlaceholderDisplayName(s.displayName)) {
         setName(s.displayName);
       }
     })();
   }, []);
 
   if (session && !needsDisplayNameSetup(session)) {
-    return (
-      <Redirect href={(session.mahalleId ? '/(tabs)' : '/mahalle-sec') as Href} />
-    );
+    return <Redirect href={nextOnboardingHref(session) as Href} />;
   }
 
   if (!session) {
@@ -42,7 +47,7 @@ export default function ProfilAdScreen() {
   async function onSave() {
     const trimmed = name.trim();
     if (trimmed.length < 2) {
-      setError('En az 2 karakter yaz.');
+      setError(t('profilAd.errorShort'));
       return;
     }
     setError(null);
@@ -52,11 +57,7 @@ export default function ProfilAdScreen() {
         displayName: trimmed,
         displayNameSet: true,
       });
-      if (next.mahalleId) {
-        router.replace('/(tabs)');
-      } else {
-        router.replace('/mahalle-sec');
-      }
+      router.replace(nextOnboardingHref(next) as Href);
     } finally {
       setBusy(false);
     }
@@ -74,19 +75,19 @@ export default function ProfilAdScreen() {
           <Ionicons name="person-circle-outline" size={40} color={colors.offer} />
         </View>
         <AppText variant="title" style={{ marginTop: spacing.md, textAlign: 'center' }}>
-          Komşular seni nasıl görsün?
+          {t('profilAd.title')}
         </AppText>
         <AppText variant="caption" style={styles.lead}>
-          İlanlarda görünen adın. Telefon numarası istemiyoruz.
+          {t('profilAd.lead')}
         </AppText>
       </View>
 
       <Surface style={styles.form}>
         <Field
-          label="Görünen ad"
+          label={t('profilAd.label')}
           value={name}
           onChangeText={setName}
-          placeholder="Örn. Ayşe"
+          placeholder={t('profilAd.placeholder')}
           autoCapitalize="words"
           maxLength={32}
         />
@@ -96,7 +97,7 @@ export default function ProfilAdScreen() {
           </AppText>
         ) : null}
         <PrimaryButton
-          label={busy ? 'Kaydediliyor…' : 'Devam et'}
+          label={busy ? t('profilAd.saving') : t('profilAd.continue')}
           onPress={onSave}
           disabled={busy}
         />

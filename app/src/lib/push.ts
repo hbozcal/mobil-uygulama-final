@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import { isOnline } from '../repository/syncRepo';
 import { getApiBaseUrl } from '../services/apiConfig';
 import { deletePushToken, putPushToken } from '../services/sessionApi';
+import { reportSilent } from './reportError';
 import { ensureSessionToken, getSession, updateSession } from './session';
 
 /** Uygulama ön plandayken banner göstermeyi bırak (iskelet). */
@@ -56,7 +57,8 @@ export async function registerPushNotifications(): Promise<{
     if ((await isOnline()) && getApiBaseUrl()) {
       try {
         await putPushToken(session.uid, { token, platform });
-      } catch {
+      } catch (e) {
+        reportSilent(e, { where: 'push.putPushToken' });
         stub = true;
       }
     } else {
@@ -65,7 +67,8 @@ export async function registerPushNotifications(): Promise<{
 
     await updateSession({ pushEnabled: true });
     return { enabled: true, stub };
-  } catch {
+  } catch (e) {
+    reportSilent(e, { where: 'push.registerPushNotifications' });
     await updateSession({ pushEnabled: true });
     return { enabled: true, stub: true };
   }
@@ -76,8 +79,8 @@ export async function unregisterPushNotifications(): Promise<void> {
   if ((await isOnline()) && getApiBaseUrl()) {
     try {
       await deletePushToken(session.uid);
-    } catch {
-      // yerel bayrak yine kapanır
+    } catch (e) {
+      reportSilent(e, { where: 'push.deletePushToken' });
     }
   }
   await updateSession({ pushEnabled: false });
@@ -89,7 +92,7 @@ export async function softSyncPushToken(): Promise<void> {
   if (!s.pushEnabled) return;
   try {
     await registerPushNotifications();
-  } catch {
-    // sessiz
+  } catch (e) {
+    reportSilent(e, { where: 'push.softSyncPushToken' });
   }
 }

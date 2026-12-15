@@ -1,10 +1,11 @@
 import { StyleSheet, View } from 'react-native';
-import { Skeleton } from './Skeleton';
+import { t } from '../i18n';
 import { colors, radii, spacing } from '../theme';
+import { Skeleton } from './Skeleton';
 
 export function ListingDetailSkeleton() {
   return (
-    <View style={styles.wrap} accessibilityLabel="İlan yükleniyor" accessibilityRole="progressbar">
+    <View style={styles.wrap} accessibilityLabel={t('a11y.listingLoading')} accessibilityRole="progressbar">
       <Skeleton style={{ width: 72, height: 26, borderRadius: radii.sm, marginBottom: 12 }} />
       <Skeleton style={{ width: '95%', height: 28, marginBottom: 8 }} />
       <Skeleton style={{ width: '60%', height: 28, marginBottom: spacing.sm }} />

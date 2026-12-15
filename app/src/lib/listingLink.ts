@@ -7,6 +7,8 @@
  * Web (yayıncılık öncesi yer tutucu): `https://komsukapisi.app/ilan/{id}`
  */
 
+import { t } from '../i18n';
+
 export const LISTING_WEB_ORIGIN = 'https://komsukapisi.app';
 
 export function listingAppSchemeUrl(id: string): string {
@@ -22,8 +24,8 @@ export function buildListingShareMessage(item: {
   title: string;
   type: 'need' | 'offer';
 }): string {
-  const kind = item.type === 'need' ? 'İhtiyaç' : 'Teklif';
+  const kind = item.type === 'need' ? t('listingDetail.typeNeed') : t('listingDetail.typeOffer');
   const deep = listingAppSchemeUrl(item.id);
   const web = listingWebUrl(item.id);
-  return `${kind}: ${item.title}\n\nKomşuKapısı’nda aç:\n${deep}\n${web}`;
+  return `${kind}: ${item.title}\n\n${t('share.openInApp')}\n${deep}\n${web}`;
 }

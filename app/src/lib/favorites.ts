@@ -1,6 +1,7 @@
-import { metaGet, metaSet } from './db';
 import { getListingRow } from '../repository/listingsStore';
 import type { Listing } from '../types';
+import { metaGet, metaSet } from './db';
+import { reportSilent } from './reportError';
 
 const META_KEY = 'favorite_listing_ids';
 
@@ -11,7 +12,8 @@ export async function getFavoriteIdSet(): Promise<Set<string>> {
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return new Set();
     return new Set(parsed.filter((x): x is string => typeof x === 'string'));
-  } catch {
+  } catch (e) {
+    reportSilent(e, { where: 'favorites.getFavoriteIdSet' });
     return new Set();
   }
 }

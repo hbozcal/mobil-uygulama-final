@@ -1,7 +1,13 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
-    "strict": true
+    "strict": true,
+    "paths": {
+      "@komsukapisi/core": ["../packages/core/src/index.ts"],
+      "@komsukapisi/api": ["../packages/api/src/index.ts"],
+      "@komsukapisi/db": ["../packages/db/src/index.ts"],
+      "@komsukapisi/ui": ["../packages/ui/src/index.ts"]
+    }
   },
   "include": [
     "**/*.ts",
