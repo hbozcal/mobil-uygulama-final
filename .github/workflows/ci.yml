@@ -30,6 +30,8 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Install deps
+        env:
+          HUSKY: '0'
         run: npm ci
 
       - name: Lint / typecheck / test

@@ -29,6 +29,8 @@ jobs:
           packages: platform-tools platforms;android-36 platforms;android-35 build-tools;36.0.0 build-tools;35.0.0 ndk;27.1.12297006 cmake;3.22.1
 
       - name: Install deps
+        env:
+          HUSKY: '0'
         run: npm ci
 
       - name: Expo prebuild
@@ -36,6 +38,7 @@ jobs:
         env:
           ANDROID_VERSION_CODE: '3'
           EAS_BUILD_PROFILE: production
+          HUSKY: '0'
         run: npx expo prebuild -p android --no-install
 
       - name: Align SDK levels for CI
