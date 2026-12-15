@@ -8,7 +8,8 @@
 | --- | --- | --- | --- |
 | Alpha yayın | 10.12.2026 | `docs/kanit/closed-testing-active-opera.png` | Etkin (1.0.1) |
 | ≥12 opt-in | 15.12.2026 civarı | Play Console tester sayısı · `scripts/opera-tester-count.mjs` (Opera CDP) | **12+** |
-| **1.0.2 AAB** | 15.12.2026 | CI artifact → Alpha yeni sürüm | Devam |
+| **1.0.2 AAB derlendi** | 15.12.2026 19:05 TR | CI run `49580502161` · ~50.6 MB | **Tamam** |
+| **1.0.2 Play Alpha yükleme** | 15.12.2026 | Manuel veya `node scripts/play-upload-alpha-aab.cjs` (Opera CDP 9222) | **Bekliyor** (oturum gerekli) |
 | D+7 hatırlatma | 17.12.2026 | Testçilere geri bildirim iste | Planlı |
 | D+14 | **24.12.2026** | 14 gün doldu mu (Play gösterge) | Bekleniyor |
 | Üretim başvurusu | D+14 sonrası | Yayınlama özeti → incelemeye gönder | Kilitli |
