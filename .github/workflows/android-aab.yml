@@ -7,9 +7,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    defaults:
-      run:
-        working-directory: app
 
     steps:
       - uses: actions/checkout@v4
@@ -18,7 +15,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: app/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - uses: actions/setup-java@v4
         with:
@@ -35,12 +32,14 @@ jobs:
         run: npm ci
 
       - name: Expo prebuild
+        working-directory: app
         env:
           ANDROID_VERSION_CODE: '3'
           EAS_BUILD_PROFILE: production
         run: npx expo prebuild -p android --no-install
 
       - name: Align SDK levels for CI
+        working-directory: app
         run: |
           # compileSdk 37 paket yoksa 36 kullan
           if ! "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list_installed 2>/dev/null | grep -q 'platforms;android-37'; then
@@ -58,6 +57,7 @@ jobs:
           fi
 
       - name: Keystore + signing
+        working-directory: app
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
