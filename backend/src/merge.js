@@ -25,20 +25,11 @@ function mergeListing(a, b) {
   const newer = aUp >= bUp ? a : b;
   const aW = isWithdrawn(a.status);
   const bW = isWithdrawn(b.status);
-  const monotonic = mergeStatus(
-    aW ? 'open' : normalizeStatus(a.status),
-    bW ? 'open' : normalizeStatus(b.status),
-  );
-  let status = monotonic;
-  if (monotonic === 'completed') {
-    status = 'completed';
-  } else if (aW && bW) {
-    status = 'withdrawn';
-  } else if (aW && aUp >= bUp) {
-    status = 'withdrawn';
-  } else if (bW && bUp >= aUp) {
-    status = 'withdrawn';
-  }
+  // Soft-delete yapışır: daha yeni "open" kopya geri çekilmiş ilanı diriltmez.
+  const status =
+    aW || bW
+      ? 'withdrawn'
+      : mergeStatus(normalizeStatus(a.status), normalizeStatus(b.status));
   return {
     ...newer,
     status,
@@ -61,15 +52,37 @@ function mergeListings(local, remote) {
   return [...map.values()].sort((x, y) => (y.createdAt ?? 0) - (x.createdAt ?? 0));
 }
 
+const RESPONSE_KIND_RANK = { reply: 0, accept: 1, complete: 2 };
+
+function mergeResponseKind(a, b) {
+  const ra = RESPONSE_KIND_RANK[a || 'reply'] ?? 0;
+  const rb = RESPONSE_KIND_RANK[b || 'reply'] ?? 0;
+  return ra >= rb ? a || 'reply' : b || 'reply';
+}
+
 function mergeResponses(local, remote) {
   const map = new Map();
   for (const r of [...(local || []), ...(remote || [])]) {
     const prev = map.get(r.id);
-    const rUp = r.updatedAt ?? r.createdAt ?? 0;
-    const pUp = prev ? prev.updatedAt ?? prev.createdAt ?? 0 : -1;
-    if (!prev || rUp >= pUp) map.set(r.id, r);
+    if (!prev) {
+      map.set(r.id, r);
+      continue;
+    }
+    map.set(r.id, mergeResponsePair(prev, r));
   }
   return [...map.values()].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
+}
+
+function mergeResponsePair(a, b) {
+  const aUp = a.updatedAt ?? a.createdAt ?? 0;
+  const bUp = b.updatedAt ?? b.createdAt ?? 0;
+  const newer = bUp >= aUp ? b : a;
+  return {
+    ...newer,
+    kind: mergeResponseKind(a.kind, b.kind),
+    createdAt: Math.min(a.createdAt ?? aUp, b.createdAt ?? bUp),
+    updatedAt: Math.max(aUp, bUp),
+  };
 }
 
 function mergeSnapshots(a, b) {
@@ -89,9 +102,7 @@ function mergeSnapshots(a, b) {
 function mergeResponse(a, b) {
   if (!a) return b;
   if (!b) return a;
-  const aUp = a.updatedAt ?? a.createdAt ?? 0;
-  const bUp = b.updatedAt ?? b.createdAt ?? 0;
-  return aUp >= bUp ? a : b;
+  return mergeResponsePair(a, b);
 }
 
 module.exports = {

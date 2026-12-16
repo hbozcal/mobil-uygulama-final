@@ -50,7 +50,7 @@ export default function KvkkScreen() {
         styles.wrap,
         { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + spacing.lg },
       ]}
-      style={{ backgroundColor: colors.canvas }}
+      style={{ flex: 1, backgroundColor: colors.canvas }}
     >
       <AppText variant="display" style={{ marginBottom: spacing.sm }}>
         {t('kvkk.title')}

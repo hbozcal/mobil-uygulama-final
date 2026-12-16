@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type StyleProp,
   type TextInputProps,
   type TextStyle,
   View,
@@ -19,9 +20,9 @@ export function AppText({
   ...rest
 }: {
   variant?: keyof typeof typography;
-  style?: TextStyle;
+  style?: StyleProp<TextStyle>;
   children: ReactNode;
-} & React.ComponentProps<typeof Text>) {
+} & Omit<React.ComponentProps<typeof Text>, 'style'>) {
   return (
     <Text {...rest} style={[typography[variant], style]}>
       {children}
@@ -65,7 +66,12 @@ export function Button({
     : undefined;
 
   return (
-    <Animated.View style={isPrimary ? { transform: [{ scale }] } : undefined}>
+    <Animated.View
+      style={[
+        { minWidth: 0, alignSelf: 'stretch' },
+        isPrimary ? { transform: [{ scale }] } : undefined,
+      ]}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -104,9 +110,9 @@ export function Button({
         ]}
       >
         <Text
-          numberOfLines={1}
+          numberOfLines={2}
           adjustsFontSizeToFit
-          minimumFontScale={0.85}
+          minimumFontScale={0.8}
           style={[
             isPrimary ? styles.primaryBtnText : styles.secondaryText,
             !isPrimary && selected && styles.secondaryTextSelected,
@@ -245,6 +251,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: 16,
     color: colors.onPrimary,
+    textAlign: 'center',
   },
   secondaryBtn: {
     minHeight: touch.min,

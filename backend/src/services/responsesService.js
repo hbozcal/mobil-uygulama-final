@@ -2,6 +2,10 @@ const { normalizeStatus, mergeStatus } = require('../merge');
 const { findListingById, updateMahalle, newId } = require('../store');
 const { notifyMahalle } = require('./syncService');
 const { isBlockedBetween } = require('./blocksService');
+const {
+  notifyListingOwnerOnReply,
+  notifyHelperOnAccept,
+} = require('./pushService');
 
 function listByListing(listingId) {
   const found = findListingById(listingId);
@@ -29,6 +33,11 @@ function createResponse(listingId, body, session) {
   if (listingStatus === 'withdrawn') {
     throw new Error('Geri çekilmiş ilana yanıt verilemez');
   }
+  if (listingStatus === 'completed') {
+    throw Object.assign(new Error('Tamamlanmış ilana yanıt verilemez'), {
+      httpStatus: 400,
+    });
+  }
 
   const authorId = found.listing.authorId;
   if (authorId && isBlockedBetween(authorId, fromUserId)) {
@@ -36,8 +45,14 @@ function createResponse(listingId, body, session) {
   }
 
   const now = Date.now();
+  const responseId = clientId ? String(clientId) : newId('rsp');
+  const existing = (found.snap.responses || []).find((r) => r.id === responseId);
+  if (existing) {
+    return { response: existing, listing: found.listing, deduped: true };
+  }
+
   const response = {
-    id: clientId ? String(clientId) : newId('rsp'),
+    id: responseId,
     listingId,
     fromUserId: String(fromUserId),
     fromUserName: String(fromUserName).trim(),
@@ -51,6 +66,9 @@ function createResponse(listingId, body, session) {
   const bumpedStatus = mergeStatus(currentStatus, 'responded');
 
   updateMahalle(found.mahalleId, (snap) => {
+    if ((snap.responses || []).some((r) => r.id === responseId)) {
+      return snap;
+    }
     snap.responses.push(response);
     if (bumpedStatus !== currentStatus) {
       snap.listings = snap.listings.map((l) =>
@@ -67,6 +85,8 @@ function createResponse(listingId, body, session) {
     bumpedStatus !== currentStatus
       ? { ...found.listing, status: bumpedStatus, updatedAt: now }
       : found.listing;
+
+  void notifyListingOwnerOnReply(listing, response);
 
   return { response, listing };
 }
@@ -98,6 +118,11 @@ function acceptResponseByOwner(listingId, responseId, session, options = {}) {
     return { missing: 'response' };
   }
 
+  // Idempotent: aynı kabul tekrarı
+  if (!complete && response.kind === 'accept') {
+    return { response, listing: found.listing, deduped: true };
+  }
+
   const now = Date.now();
   const updatedResponse = {
     ...response,
@@ -125,10 +150,13 @@ function acceptResponseByOwner(listingId, responseId, session, options = {}) {
   });
   notifyMahalle(found.mahalleId);
 
-  return {
+  const result = {
     response: updatedResponse,
     listing: { ...updatedListing, status: nextStatus },
   };
+  void notifyHelperOnAccept(result.listing, result.response);
+
+  return result;
 }
 
 module.exports = { listByListing, createResponse, acceptResponseByOwner };

@@ -20,6 +20,7 @@ export function DisasterBanner() {
       </AppText>
       <ScrollView
         horizontal
+        nestedScrollEnabled
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.chips}
       >

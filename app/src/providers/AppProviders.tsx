@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useEffect } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { queryClient } from '../lib/queryClient';
 import { useLocaleStore } from '../store/localeStore';
 import { useSessionStore } from '../store/sessionStore';
@@ -15,8 +16,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
   }, [hydrateSession, hydrateLocale]);
 
   return (
-    <ThemeProvider>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 }

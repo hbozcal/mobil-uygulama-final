@@ -3,10 +3,14 @@ import * as Location from 'expo-location';
 import { NEIGHBORHOODS } from '../data/neighborhoods';
 import { t } from '../i18n';
 import type { Neighborhood } from '../types';
+import { withTimeout } from './withTimeout';
 
 export type LocationResolveResult =
   | { ok: true; neighborhood: Neighborhood; source: 'gps'; placeHint: string }
   | { ok: false; reason: 'servicesOff' | 'denied' | 'deniedForever' | 'timeout' | 'noMatch'; message: string };
+
+/** GPS + reverse-geocode toplam üst sınırı (donma/takılma önleme). */
+const LOCATION_BUDGET_MS = 12_000;
 
 function normalizeTr(s: string): string {
   return s
@@ -16,8 +20,42 @@ function normalizeTr(s: string): string {
     .trim();
 }
 
-/** Platform reverse-geocode → listedeki mahalleyle eşle (tam koordinat saklanmaz). */
-export async function resolveNeighborhoodFromDevice(): Promise<LocationResolveResult> {
+/** İlçe/şehir adı mahalle sayılmaz; tam ad veya ayrı kelime dizisi olarak geçmeli. */
+function mahalleNameHit(name: string, candidates: string[]): boolean {
+  const nameN = normalizeTr(name);
+  if (nameN.length < 3) return false;
+  return candidates.some((c) => {
+    if (c.length < 3) return false;
+    if (c === nameN) return true;
+    return ` ${c} `.includes(` ${nameN} `);
+  });
+}
+
+function sameNormalizedPlace(a: Neighborhood, b: Neighborhood): boolean {
+  return (
+    normalizeTr(a.name) === normalizeTr(b.name) &&
+    normalizeTr(a.district || '') === normalizeTr(b.district || '') &&
+    normalizeTr(a.city) === normalizeTr(b.city)
+  );
+}
+
+function pickNamedNeighborhood(
+  list: Neighborhood[],
+  candidates: string[],
+): Neighborhood | null {
+  const hits = list.filter((n) => mahalleNameHit(n.name, candidates));
+  if (hits.length === 0) return null;
+  if (hits.length === 1) return hits[0];
+  const first = hits[0];
+  if (hits.every((n) => sameNormalizedPlace(n, first))) {
+    return [...hits].sort((a, b) => a.id.localeCompare(b.id))[0];
+  }
+  return null;
+}
+
+async function resolveNeighborhoodFromDeviceInner(
+  catalog: Neighborhood[],
+): Promise<LocationResolveResult> {
   const services = await Location.hasServicesEnabledAsync();
   if (!services) {
     return {
@@ -33,22 +71,24 @@ export async function resolveNeighborhoodFromDevice(): Promise<LocationResolveRe
     const asked = await Location.requestForegroundPermissionsAsync();
     status = asked.status;
     if (status !== 'granted') {
+      const forever = asked.canAskAgain === false;
       return {
         ok: false,
-        reason: current.canAskAgain === false ? 'deniedForever' : 'denied',
-        message:
-          current.canAskAgain === false
-            ? t('mahalleSec.locDeniedForever')
-            : t('mahalleSec.locDenied'),
+        reason: forever ? 'deniedForever' : 'denied',
+        message: forever ? t('mahalleSec.locDeniedForever') : t('mahalleSec.locDenied'),
       };
     }
   }
 
   let position: Location.LocationObject;
   try {
-    position = await Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.Balanced,
-    });
+    position = await withTimeout(
+      Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      }),
+      8_000,
+      'position-timeout',
+    );
   } catch {
     return {
       ok: false,
@@ -62,10 +102,23 @@ export async function resolveNeighborhoodFromDevice(): Promise<LocationResolveRe
     position.coords.latitude,
     position.coords.longitude,
   );
-  const places = await Location.reverseGeocodeAsync({
-    latitude: lat,
-    longitude: lng,
-  });
+  let places: Location.LocationGeocodedAddress[];
+  try {
+    places = await withTimeout(
+      Location.reverseGeocodeAsync({
+        latitude: lat,
+        longitude: lng,
+      }),
+      6_000,
+      'geocode-timeout',
+    );
+  } catch {
+    return {
+      ok: false,
+      reason: 'timeout',
+      message: t('mahalleSec.locTimeout'),
+    };
+  }
   const place = places[0];
   const hintParts = [
     place?.district,
@@ -84,36 +137,88 @@ export async function resolveNeighborhoodFromDevice(): Promise<LocationResolveRe
     .filter(Boolean)
     .map((x) => normalizeTr(String(x)));
 
-  for (const n of NEIGHBORHOODS) {
-    const nameN = normalizeTr(n.name);
-    const distN = normalizeTr(n.district || '');
-    const cityN = normalizeTr(n.city);
-    if (
-      candidates.some(
-        (c) =>
-          c.includes(nameN) ||
-          nameN.includes(c) ||
-          (distN && (c.includes(distN) || distN.includes(c))),
-      )
-    ) {
-      return { ok: true, neighborhood: n, source: 'gps', placeHint };
-    }
-    if (candidates.some((c) => c.includes(cityN)) && candidates.some((c) => c.length > 2)) {
-      continue;
-    }
+  const list = catalog.length > 0 ? catalog : NEIGHBORHOODS;
+  const picked = pickNamedNeighborhood(list, candidates);
+  if (picked) {
+    return { ok: true, neighborhood: picked, source: 'gps', placeHint };
   }
 
-  // Şehir eşleşen ilk mahalle önerisi
-  for (const n of NEIGHBORHOODS) {
-    const cityN = normalizeTr(n.city);
-    if (candidates.some((c) => c.includes(cityN) || cityN.includes(c))) {
-      return { ok: true, neighborhood: n, source: 'gps', placeHint };
-    }
-  }
-
+  // İlçe veya yalnız şehir eşleşmesi yanlış mahalleyi doğrular → noMatch
   return {
     ok: false,
     reason: 'noMatch',
     message: t('mahalleSec.locNoMatch', { hint: placeHint }),
+  };
+}
+
+/** Platform reverse-geocode → listedeki mahalleyle eşle (tam koordinat saklanmaz). */
+export async function resolveNeighborhoodFromDevice(
+  catalog: Neighborhood[] = NEIGHBORHOODS,
+): Promise<LocationResolveResult> {
+  try {
+    return await withTimeout(
+      resolveNeighborhoodFromDeviceInner(catalog),
+      LOCATION_BUDGET_MS,
+      'location-budget',
+    );
+  } catch {
+    return {
+      ok: false,
+      reason: 'timeout',
+      message: t('mahalleSec.locTimeout'),
+    };
+  }
+}
+
+/**
+ * Seçili mahalleyi cihaz konumuyla doğrula.
+ * Eşleşirse verified; farklı mahalle bulunursa mismatch döner (çağıran karar verir).
+ */
+export async function matchDeviceToNeighborhood(
+  expected: Neighborhood,
+  catalog: Neighborhood[] = NEIGHBORHOODS,
+): Promise<
+  | { ok: true; match: 'exact'; neighborhood: Neighborhood; placeHint: string }
+  | {
+      ok: false;
+      reason: 'servicesOff' | 'denied' | 'deniedForever' | 'timeout' | 'noMatch' | 'mismatch';
+      message: string;
+      neighborhood?: Neighborhood;
+      placeHint?: string;
+    }
+> {
+  const result = await resolveNeighborhoodFromDevice(catalog);
+  if (!result.ok) {
+    return { ok: false, reason: result.reason, message: result.message };
+  }
+  if (result.neighborhood.id === expected.id) {
+    return {
+      ok: true,
+      match: 'exact',
+      neighborhood: result.neighborhood,
+      placeHint: result.placeHint,
+    };
+  }
+  const samePlace =
+    normalizeTr(result.neighborhood.city) === normalizeTr(expected.city) &&
+    normalizeTr(result.neighborhood.district) === normalizeTr(expected.district) &&
+    normalizeTr(result.neighborhood.name) === normalizeTr(expected.name);
+  if (samePlace) {
+    return {
+      ok: true,
+      match: 'exact',
+      neighborhood: expected,
+      placeHint: result.placeHint,
+    };
+  }
+  return {
+    ok: false,
+    reason: 'mismatch',
+    message: t('mahalleSec.locMismatch', {
+      found: result.neighborhood.name,
+      expected: expected.name,
+    }),
+    neighborhood: result.neighborhood,
+    placeHint: result.placeHint,
   };
 }

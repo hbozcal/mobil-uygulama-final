@@ -28,8 +28,13 @@ function sessionPublicPayload(session) {
   return payload;
 }
 
-function createSession({ displayName, mahalleId } = {}) {
-  const uid = newId('u');
+function createSession({ displayName, mahalleId, uid: requestedUid } = {}) {
+  // Çevrimdışı ilanlar yerel uid ile yazılır; ilk oturum o uid'yi alsın.
+  const reuse =
+    typeof requestedUid === 'string' &&
+    /^u_[A-Za-z0-9_]{6,64}$/.test(requestedUid) &&
+    !getSession(requestedUid);
+  const uid = reuse ? requestedUid : newId('u');
   const session = setSession({
     uid,
     token: newSessionToken(),

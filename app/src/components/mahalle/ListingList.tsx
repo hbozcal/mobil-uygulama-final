@@ -76,9 +76,12 @@ export function ListingList({
 
   return (
     <FlatList
+      style={styles.list}
       data={items}
       keyExtractor={(i) => i.id}
-      contentContainerStyle={{ padding: spacing.md, paddingBottom: 40, paddingTop: 0 }}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      contentContainerStyle={{ padding: spacing.md, paddingBottom: 40, paddingTop: 0, flexGrow: 1 }}
       ListHeaderComponent={listHeader ? <>{listHeader}</> : undefined}
       initialNumToRender={LIST_PERF.initialNumToRender}
       maxToRenderPerBatch={LIST_PERF.maxToRenderPerBatch}
@@ -148,6 +151,7 @@ export function ListingList({
 }
 
 const styles = StyleSheet.create({
+  list: { flex: 1, minHeight: 0 },
   loadMore: {
     marginTop: spacing.sm,
     marginBottom: spacing.md,

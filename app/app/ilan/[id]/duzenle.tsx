@@ -6,6 +6,7 @@ import { Controller, useForm } from 'react-hook-form';
 import {
   ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -16,6 +17,7 @@ import { ConfirmModal } from '../../../src/components/ui/ConfirmModal';
 import { listingEditIsDirty } from '../../../src/hooks/listingDetailHelpers';
 import { usePhotoPicker } from '../../../src/hooks/usePhotoPicker';
 import { t } from '../../../src/i18n';
+import { useFormKeyboard } from '../../../src/lib/useFormKeyboard';
 import { toAppError } from '../../../src/lib/errors';
 import { reportSilent } from '../../../src/lib/reportError';
 import {
@@ -34,6 +36,7 @@ export default function IlanDuzenleScreen() {
   const sessionHydrated = useSessionStore((s) => s.hydrated);
   const navigation = useNavigation();
   const toast = useUiToastStore((s) => s.show);
+  const kb = useFormKeyboard();
 
   const [item, setItem] = useState<Listing | null>(null);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -182,7 +185,17 @@ export default function IlanDuzenleScreen() {
   return (
     <>
       <Stack.Screen options={{ title: t('listingEdit.screenTitle') }} />
-      <ScrollView contentContainerStyle={styles.wrap} style={{ backgroundColor: colors.canvas }}>
+      <KeyboardAvoidingView
+        style={{ flex: 1, backgroundColor: colors.canvas }}
+        behavior={kb.behavior}
+        keyboardVerticalOffset={kb.keyboardVerticalOffset}
+      >
+      <ScrollView
+        contentContainerStyle={[styles.wrap, { paddingBottom: 48 + kb.androidInset }]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        style={{ flex: 1, backgroundColor: colors.canvas }}
+      >
         <AppText variant="label" style={styles.label}>
           {t('listingEdit.titleLabel')}
         </AppText>
@@ -226,7 +239,7 @@ export default function IlanDuzenleScreen() {
           />
         )}
         <View style={styles.row}>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <SecondaryButton
               label={t('ilanVer.cameraButton')}
               onPress={() => {
@@ -234,7 +247,7 @@ export default function IlanDuzenleScreen() {
               }}
             />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <SecondaryButton
               label={t('ilanVer.galleryButton')}
               onPress={() => {
@@ -258,6 +271,7 @@ export default function IlanDuzenleScreen() {
           <SecondaryButton label={t('listingEdit.cancelButton')} onPress={onCancel} />
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
 
       <ConfirmModal
         visible={discardOpen}

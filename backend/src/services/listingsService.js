@@ -144,6 +144,12 @@ function createListing(mahalleId, body, session) {
     throw new Error('type need veya offer olmalı');
   }
 
+  // Aynı client id tekrar gelirse (outbox retry) ikinci kopya açma.
+  if (clientId) {
+    const existing = findListingById(String(clientId));
+    if (existing) return existing.listing;
+  }
+
   const now = Date.now();
   const listing = {
     id: clientId ? String(clientId) : newId('lst'),

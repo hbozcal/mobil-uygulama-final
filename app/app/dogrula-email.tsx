@@ -1,7 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, Redirect, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Field, PrimaryButton, Surface } from '../src/components/ui';
 import { t } from '../src/i18n';
@@ -17,11 +23,13 @@ import {
   nextOnboardingHref,
   updateSession,
 } from '../src/lib/session';
+import { useFormKeyboard } from '../src/lib/useFormKeyboard';
 import { colors, spacing } from '../src/theme';
 import type { Session } from '../src/types';
 
 export default function DogrulaEmailScreen() {
   const insets = useSafeAreaInsets();
+  const kb = useFormKeyboard({ header: false });
   const [session, setSession] = useState<Session | null>(null);
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
@@ -94,74 +102,86 @@ export default function DogrulaEmailScreen() {
   const demoHint = getDemoOtpHint();
 
   return (
-    <View
-      style={[
-        styles.screen,
-        { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.lg },
-      ]}
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: colors.canvas }}
+      behavior={kb.behavior}
+      keyboardVerticalOffset={kb.keyboardVerticalOffset}
     >
-      <View style={styles.hero}>
-        <View style={styles.iconWrap}>
-          <Ionicons name="mail-outline" size={36} color={colors.offer} />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[
+          styles.screen,
+          {
+            paddingTop: insets.top + spacing.lg,
+            paddingBottom: insets.bottom + spacing.lg + kb.androidInset,
+          },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
+        <View style={styles.hero}>
+          <View style={styles.iconWrap}>
+            <Ionicons name="mail-outline" size={36} color={colors.offer} />
+          </View>
+          <AppText variant="title" style={{ marginTop: spacing.md, textAlign: 'center' }}>
+            {t('authEmail.title')}
+          </AppText>
+          <AppText variant="caption" style={styles.lead}>
+            {t('authEmail.lead')}
+          </AppText>
         </View>
-        <AppText variant="title" style={{ marginTop: spacing.md, textAlign: 'center' }}>
-          {t('authEmail.title')}
-        </AppText>
-        <AppText variant="caption" style={styles.lead}>
-          {t('authEmail.lead')}
-        </AppText>
-      </View>
 
-      <Surface style={styles.form}>
-        <Field
-          label={t('authEmail.label')}
-          value={email}
-          onChangeText={setEmail}
-          placeholder={t('authEmail.placeholder')}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          editable={!sent}
-        />
-        {sent ? (
+        <Surface style={styles.form}>
           <Field
-            label={t('authEmail.codeLabel')}
-            value={otp}
-            onChangeText={setOtp}
-            placeholder={t('authEmail.codePlaceholder')}
-            keyboardType="number-pad"
-            maxLength={6}
+            label={t('authEmail.label')}
+            value={email}
+            onChangeText={setEmail}
+            placeholder={t('authEmail.placeholder')}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            editable={!sent}
           />
-        ) : null}
-        {error ? (
-          <AppText variant="caption" style={styles.err}>
-            {error}
-          </AppText>
-        ) : null}
-        {sent ? (
-          <AppText variant="caption" style={{ marginBottom: 8, lineHeight: 18 }}>
-            {demoHint
-              ? t('authEmail.hintDev', { code: demoHint })
-              : t('authEmail.hintProd')}
-          </AppText>
-        ) : null}
-        <PrimaryButton
-          label={
-            busy
-              ? t('common.busy')
-              : sent
-                ? t('authEmail.verify')
-                : t('authEmail.send')
-          }
-          onPress={sent ? verify : sendCode}
-          disabled={busy}
-        />
-      </Surface>
-    </View>
+          {sent ? (
+            <Field
+              label={t('authEmail.codeLabel')}
+              value={otp}
+              onChangeText={setOtp}
+              placeholder={t('authEmail.codePlaceholder')}
+              keyboardType="number-pad"
+              maxLength={6}
+            />
+          ) : null}
+          {error ? (
+            <AppText variant="caption" style={styles.err}>
+              {error}
+            </AppText>
+          ) : null}
+          {sent ? (
+            <AppText variant="caption" style={{ marginBottom: 8, lineHeight: 18 }}>
+              {demoHint
+                ? t('authEmail.hintDev', { code: demoHint })
+                : t('authEmail.hintProd')}
+            </AppText>
+          ) : null}
+          <PrimaryButton
+            label={
+              busy
+                ? t('common.busy')
+                : sent
+                  ? t('authEmail.verify')
+                  : t('authEmail.send')
+            }
+            onPress={sent ? verify : sendCode}
+            disabled={busy}
+          />
+        </Surface>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: spacing.lg, backgroundColor: colors.canvas },
+  screen: { flexGrow: 1, paddingHorizontal: spacing.lg, backgroundColor: colors.canvas },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.canvas },
   hero: { alignItems: 'center', marginBottom: spacing.lg },
   iconWrap: {

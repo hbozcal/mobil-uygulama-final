@@ -76,7 +76,7 @@ export function DetailReplyForm({
         {t('listingDetail.replyCounter', { len: message.length })}
       </AppText>
       <View style={styles.row}>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <SecondaryButton
             label={busy ? t('listingDetail.busy') : t('listingDetail.replyButton')}
             onPress={() => {
@@ -84,7 +84,7 @@ export function DetailReplyForm({
             }}
           />
         </View>
-        <View style={{ flex: 1.35 }}>
+        <View style={{ flex: 1.35, minWidth: 0 }}>
           <PrimaryButton
             label={busy ? t('listingDetail.busy') : t('listingDetail.offerHelpButton')}
             onPress={() => onRespond('offer_help')}

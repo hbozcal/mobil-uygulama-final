@@ -1,16 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, Redirect, router } from 'expo-router';
-import * as Network from 'expo-network';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  KeyboardAvoidingView,
   Pressable,
   StyleSheet,
   TextInput,
   View,
 } from 'react-native';
-import { AppText, PrimaryButton, SecondaryButton } from '../src/components/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppText, PrimaryButton } from '../src/components/ui';
 import { ConfirmModal } from '../src/components/ui/ConfirmModal';
 import {
   listCities,
@@ -21,23 +22,20 @@ import { t } from '../src/i18n';
 import { GEO } from '../src/lib/geoPolicy';
 import { resolveNeighborhoodFromDevice } from '../src/lib/locationMahalle';
 import { loadNeighborhoodsWithFallback } from '../src/lib/neighborhoods';
+import { withTimeout } from '../src/lib/withTimeout';
 import {
-  ensureSessionToken,
   getSession,
-  mergeAndStoreApiSession,
   nextOnboardingHref,
   updateSession,
 } from '../src/lib/session';
 import { seedIfEmpty } from '../src/repository/listingsRepo';
-import { isDemoInviteCode } from '../src/lib/contactPrivacy';
 import { reportSilent } from '../src/lib/reportError';
-import { getApiBaseUrl } from '../src/services/apiConfig';
-import { verifyNeighborhood } from '../src/services/neighborhoodsApi';
+import { useFormKeyboard } from '../src/lib/useFormKeyboard';
 import { useUiToastStore } from '../src/store/uiToastStore';
 import { colors, elevation, fonts, radii, spacing, touch } from '../src/theme';
 import type { Neighborhood } from '../src/types';
 
-type Step = 'city' | 'district' | 'mahalle' | 'invite';
+type Step = 'city' | 'district' | 'mahalle';
 
 type FoundConfirm = {
   neighborhood: Neighborhood;
@@ -45,7 +43,8 @@ type FoundConfirm = {
 };
 
 /**
- * Sahibinden tarzı: Şehir → İlçe → Mahalle (+ opsiyonel konum / davet kodu).
+ * Sahibinden tarzı: Şehir → İlçe → Mahalle.
+ * Konum doğrulama isteğe bağlı (GPS ile seçim veya ana sayfa / ayarlar).
  */
 export default function MahalleSecScreen() {
   const [neighborhoods, setNeighborhoods] = useState<Neighborhood[]>([]);
@@ -55,25 +54,45 @@ export default function MahalleSecScreen() {
   const [step, setStep] = useState<Step>('city');
   const [city, setCity] = useState<string | null>(null);
   const [district, setDistrict] = useState<string | null>(null);
-  const [picked, setPicked] = useState<Neighborhood | null>(null);
-  const [inviteCode, setInviteCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [gpsBusy, setGpsBusy] = useState(false);
   const [filterQ, setFilterQ] = useState('');
   const [foundConfirm, setFoundConfirm] = useState<FoundConfirm | null>(null);
   const toast = useUiToastStore((s) => s.show);
+  const kb = useFormKeyboard();
+  const insets = useSafeAreaInsets();
+  const mountedRef = useRef(true);
+  const finishLock = useRef(false);
+  const gpsLock = useRef(false);
 
   useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
     (async () => {
-      const s = await getSession();
-      const next = nextOnboardingHref(s);
-      if (next !== '/mahalle-sec' && next !== '/(tabs)') {
-        setRedirectTo(next);
-        setGate('redirect');
-        return;
+      try {
+        const s = await withTimeout(getSession(), 8_000, 'session-timeout');
+        if (!alive) return;
+        const next = nextOnboardingHref(s);
+        if (next !== '/mahalle-sec' && next !== '/(tabs)') {
+          setRedirectTo(next);
+          setGate('redirect');
+          return;
+        }
+        setGate('ok');
+      } catch (e) {
+        reportSilent(e, { where: 'mahalle-sec.gate' });
+        if (alive) setGate('ok');
       }
-      setGate('ok');
     })();
+    return () => {
+      alive = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -128,95 +147,50 @@ export default function MahalleSecScreen() {
     );
   }
 
-  async function finishWithMahalle(
-    n: Neighborhood,
-    verified: boolean,
-    apiSession?: Awaited<ReturnType<typeof verifyNeighborhood>>['session'],
-  ) {
-    const patch = {
-      mahalleId: n.id,
-      mahalleVerified: verified,
-      city: n.city,
-      district: n.district,
-      h3Index: n.h3Index,
-      browseRadiusMeters: GEO.BASE_RADIUS_M,
-      radiusTier: 1 as const,
-    };
-    if (apiSession) {
-      await mergeAndStoreApiSession({ ...apiSession, ...patch });
-    } else {
-      await updateSession(patch);
-    }
-    try {
-      await seedIfEmpty(n.id);
-    } catch (e) {
-      reportSilent(e, { where: 'mahalle-sec.seedIfEmpty' });
-    }
-    router.replace('/(tabs)' as Href);
-  }
-
-  async function confirmWithCode() {
-    if (!picked) return;
-    const code = inviteCode.trim();
-    if (!code) {
-      await continueWithoutCode();
-      return;
-    }
-
+  async function finishWithMahalle(n: Neighborhood, verified: boolean) {
+    if (finishLock.current) return;
+    finishLock.current = true;
     setBusy(true);
     try {
-      // Demo davet kodları yalnız __DEV__; production’da API doğrulaması zorunlu
-      if (isDemoInviteCode(code)) {
-        await finishWithMahalle(picked, true);
-        return;
-      }
-
-      const net = await Network.getNetworkStateAsync();
-      const online = !!net.isConnected && net.isInternetReachable !== false;
-
-      if (!online || !getApiBaseUrl()) {
-        toast(
-          __DEV__ ? t('mahalleSec.alertOfflineDev') : t('mahalleSec.alertOfflineProd'),
-        );
-        return;
-      }
-
-      try {
-        await ensureSessionToken();
-        const result = await verifyNeighborhood({
-          mahalleId: picked.id,
-          inviteCode: code,
-        });
-        if (result.ok) {
-          await finishWithMahalle(picked, true, result.session);
-          return;
-        }
-      } catch (e) {
-        reportSilent(e, { where: 'mahalle-sec.verifyNeighborhood' });
-      }
-
-      toast(
-        __DEV__ ? t('mahalleSec.alertInvalidDev') : t('mahalleSec.alertInvalidProd'),
+      await withTimeout(
+        updateSession({
+          mahalleId: n.id,
+          mahalleVerified: verified,
+          city: n.city,
+          district: n.district,
+          h3Index: n.h3Index,
+          browseRadiusMeters: GEO.BASE_RADIUS_M,
+          radiusTier: 1 as const,
+        }),
+        10_000,
+        'mahalle-save-timeout',
       );
+      if (!mountedRef.current) return;
+      try {
+        await seedIfEmpty(n.id);
+      } catch (e) {
+        reportSilent(e, { where: 'mahalle-sec.seedIfEmpty' });
+      }
+      if (!mountedRef.current) return;
+      router.replace('/(tabs)' as Href);
+    } catch (e) {
+      finishLock.current = false;
+      reportSilent(e, { where: 'mahalle-sec.finish' });
+      if (mountedRef.current) toast(t('common.failed'));
     } finally {
-      setBusy(false);
-    }
-  }
-
-  async function continueWithoutCode() {
-    if (!picked || busy) return;
-    setBusy(true);
-    try {
-      await finishWithMahalle(picked, false);
-    } finally {
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   }
 
   async function useDeviceLocation() {
+    if (gpsLock.current || finishLock.current) return;
+    gpsLock.current = true;
     setGpsBusy(true);
     try {
-      const result = await resolveNeighborhoodFromDevice();
+      const catalog =
+        neighborhoods.length > 0 ? neighborhoods : await loadNeighborhoodsWithFallback();
+      const result = await resolveNeighborhoodFromDevice(catalog);
+      if (!mountedRef.current || finishLock.current) return;
       if (!result.ok) {
         toast(result.message || t('mahalleSec.locUnknown'));
         return;
@@ -225,28 +199,30 @@ export default function MahalleSecScreen() {
         neighborhood: result.neighborhood,
         placeHint: result.placeHint,
       });
+    } catch (e) {
+      reportSilent(e, { where: 'mahalle-sec.useDeviceLocation' });
+      if (mountedRef.current) toast(t('mahalleSec.locTimeout'));
     } finally {
-      setGpsBusy(false);
+      gpsLock.current = false;
+      if (mountedRef.current) setGpsBusy(false);
     }
   }
 
-  function acceptFoundMahalle() {
-    if (!foundConfirm) return;
+  async function acceptFoundMahalle() {
+    if (!foundConfirm || busy) return;
     const n = foundConfirm.neighborhood;
-    setPicked(n);
-    setCity(n.city);
-    setDistrict(n.district);
     setFoundConfirm(null);
-    setStep('invite');
+    setBusy(true);
+    try {
+      // GPS ile bulunan mahalle doğrudan doğrulanmış sayılır
+      await finishWithMahalle(n, true);
+    } finally {
+      setBusy(false);
+    }
   }
 
   function goBackStep() {
     setFilterQ('');
-    if (step === 'invite') {
-      setPicked(null);
-      setStep('mahalle');
-      return;
-    }
     if (step === 'mahalle') {
       setDistrict(null);
       setStep('district');
@@ -275,66 +251,15 @@ export default function MahalleSecScreen() {
       }
       confirmLabel={t('mahalleSec.foundUse')}
       cancelLabel={t('mahalleSec.foundManual')}
-      onCancel={() => setFoundConfirm(null)}
-      onConfirm={acceptFoundMahalle}
+      busy={busy}
+      onCancel={() => {
+        if (!busy) setFoundConfirm(null);
+      }}
+      onConfirm={() => {
+        void acceptFoundMahalle();
+      }}
     />
   );
-
-  if (step === 'invite' && picked) {
-    const baseKm = GEO.BASE_RADIUS_M / 1000;
-    const expKm = GEO.EXPANDED_RADIUS_M / 1000;
-    return (
-      <View style={styles.wrap}>
-        {foundModal}
-        <Pressable
-          onPress={goBackStep}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={t('mahalleSec.back')}
-          style={styles.backRow}
-        >
-          <Ionicons name="chevron-back" size={20} color={colors.ink} />
-          <AppText variant="bodyStrong" style={{ fontSize: 14 }}>
-            {t('mahalleSec.back')}
-          </AppText>
-        </Pressable>
-        <AppText variant="caption" style={styles.crumb}>
-          {picked.city} › {picked.district} › {picked.name}
-        </AppText>
-        <AppText variant="title" style={{ marginBottom: spacing.sm }}>
-          {t('mahalleSec.inviteTitle')}
-        </AppText>
-        <AppText variant="caption" style={styles.lead}>
-          {__DEV__
-            ? t('mahalleSec.inviteLeadDev', { baseKm, expKm })
-            : t('mahalleSec.inviteLeadProd', { baseKm, expKm })}
-        </AppText>
-        <TextInput
-          style={styles.codeInput}
-          value={inviteCode}
-          onChangeText={setInviteCode}
-          placeholder={
-            __DEV__ ? t('mahalleSec.invitePlaceholderDev') : t('mahalleSec.invitePlaceholderProd')
-          }
-          placeholderTextColor={colors.mutedSoft}
-          autoCapitalize="characters"
-          autoCorrect={false}
-          accessibilityLabel={t('mahalleSec.inviteA11y')}
-        />
-        <PrimaryButton
-          label={busy ? t('mahalleSec.saving') : t('mahalleSec.verifyContinue')}
-          onPress={confirmWithCode}
-          disabled={busy}
-        />
-        <View style={{ marginTop: 10 }}>
-          <SecondaryButton
-            label={busy ? t('common.busy') : t('mahalleSec.continueWithout')}
-            onPress={continueWithoutCode}
-          />
-        </View>
-      </View>
-    );
-  }
 
   const title =
     step === 'city'
@@ -350,8 +275,15 @@ export default function MahalleSecScreen() {
         ? t('mahalleSec.searchDistrict')
         : t('mahalleSec.searchMahalle');
 
+  const listBottom = spacing.xl + insets.bottom + kb.androidInset;
+
   return (
-    <View style={styles.wrap}>
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: colors.canvas }}
+      behavior={kb.behavior}
+      keyboardVerticalOffset={kb.keyboardVerticalOffset}
+    >
+    <View style={[styles.wrap, { paddingBottom: Math.max(spacing.lg, insets.bottom) }]}>
       {foundModal}
       {step !== 'city' ? (
         <Pressable
@@ -359,12 +291,9 @@ export default function MahalleSecScreen() {
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={t('mahalleSec.backA11y')}
-          style={styles.backRow}
+          style={styles.backIcon}
         >
-          <Ionicons name="chevron-back" size={20} color={colors.ink} />
-          <AppText variant="bodyStrong" style={{ fontSize: 14 }}>
-            {t('mahalleSec.back')}
-          </AppText>
+          <Ionicons name="chevron-back" size={22} color={colors.ink} />
         </Pressable>
       ) : null}
 
@@ -406,9 +335,11 @@ export default function MahalleSecScreen() {
 
       {step === 'city' ? (
         <FlatList
+          style={styles.list}
           data={visibleCities}
           keyExtractor={(c) => c}
           keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.listContent, { paddingBottom: listBottom }]}
           renderItem={({ item }) => (
             <Pressable
               style={({ pressed }) => [styles.row, pressed && { opacity: 0.9 }]}
@@ -423,7 +354,7 @@ export default function MahalleSecScreen() {
               <View style={styles.rowIcon}>
                 <Ionicons name="business-outline" size={20} color={colors.offer} />
               </View>
-              <AppText variant="headline" style={{ flex: 1 }}>
+              <AppText variant="headline" numberOfLines={2} style={{ flex: 1, minWidth: 0 }}>
                 {item}
               </AppText>
               <Ionicons name="chevron-forward" size={18} color={colors.mutedSoft} />
@@ -439,9 +370,11 @@ export default function MahalleSecScreen() {
 
       {step === 'district' ? (
         <FlatList
+          style={styles.list}
           data={visibleDistricts}
           keyExtractor={(d) => d}
           keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.listContent, { paddingBottom: listBottom }]}
           renderItem={({ item }) => (
             <Pressable
               style={({ pressed }) => [styles.row, pressed && { opacity: 0.9 }]}
@@ -456,7 +389,7 @@ export default function MahalleSecScreen() {
               <View style={styles.rowIcon}>
                 <Ionicons name="map-outline" size={20} color={colors.offer} />
               </View>
-              <AppText variant="headline" style={{ flex: 1 }}>
+              <AppText variant="headline" numberOfLines={2} style={{ flex: 1, minWidth: 0 }}>
                 {item}
               </AppText>
               <Ionicons name="chevron-forward" size={18} color={colors.mutedSoft} />
@@ -472,15 +405,17 @@ export default function MahalleSecScreen() {
 
       {step === 'mahalle' ? (
         <FlatList
+          style={styles.list}
           data={visibleMahalle}
           keyExtractor={(n) => n.id}
           keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.listContent, { paddingBottom: listBottom }]}
           renderItem={({ item }) => (
             <Pressable
               style={({ pressed }) => [styles.row, pressed && { opacity: 0.9 }]}
               onPress={() => {
-                setPicked(item);
-                setStep('invite');
+                // Doğrulama zorunlu değil — mahalleye hemen gir; doğrulama isteğe bağlı (banner / ayarlar)
+                void finishWithMahalle(item, false);
               }}
               accessibilityRole="button"
               accessibilityLabel={`${item.name}, ${item.district}`}
@@ -488,8 +423,8 @@ export default function MahalleSecScreen() {
               <View style={styles.rowIcon}>
                 <Ionicons name="location-outline" size={20} color={colors.offer} />
               </View>
-              <View style={{ flex: 1 }}>
-                <AppText variant="headline">{item.name}</AppText>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AppText variant="headline" numberOfLines={2}>{item.name}</AppText>
                 <AppText variant="caption" style={{ marginTop: 4 }}>
                   {item.district} · ~{GEO.BASE_RADIUS_M / 1000} km
                 </AppText>
@@ -505,11 +440,14 @@ export default function MahalleSecScreen() {
         />
       ) : null}
     </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, padding: spacing.lg, backgroundColor: colors.canvas },
+  list: { flex: 1, minHeight: 0 },
+  listContent: { paddingBottom: spacing.xl },
   lead: { marginBottom: spacing.md, lineHeight: 22 },
   crumb: {
     marginBottom: spacing.sm,
@@ -529,20 +467,14 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: 15,
   },
-  backRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: spacing.sm },
-  codeInput: {
+  backIcon: {
+    alignSelf: 'flex-start',
+    minWidth: touch.min,
     minHeight: touch.min,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radii.md,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    color: colors.ink,
-    fontFamily: fonts.semibold,
-    fontSize: 18,
-    letterSpacing: 2,
-    marginBottom: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
+    marginLeft: -8,
   },
   row: {
     minHeight: touch.min + 8,

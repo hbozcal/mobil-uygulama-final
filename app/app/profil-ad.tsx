@@ -1,7 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, Redirect, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Field, PrimaryButton, Surface } from '../src/components/ui';
 import { t } from '../src/i18n';
@@ -12,11 +18,13 @@ import {
   nextOnboardingHref,
   updateSession,
 } from '../src/lib/session';
+import { useFormKeyboard } from '../src/lib/useFormKeyboard';
 import { colors, radii, spacing } from '../src/theme';
 import type { Session } from '../src/types';
 
 export default function ProfilAdScreen() {
   const insets = useSafeAreaInsets();
+  const kb = useFormKeyboard({ header: false });
   const [session, setSession] = useState<Session | null>(null);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -64,51 +72,63 @@ export default function ProfilAdScreen() {
   }
 
   return (
-    <View
-      style={[
-        styles.screen,
-        { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.lg },
-      ]}
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: colors.canvas }}
+      behavior={kb.behavior}
+      keyboardVerticalOffset={kb.keyboardVerticalOffset}
     >
-      <View style={styles.hero}>
-        <View style={styles.iconWrap}>
-          <Ionicons name="person-circle-outline" size={40} color={colors.offer} />
-        </View>
-        <AppText variant="title" style={{ marginTop: spacing.md, textAlign: 'center' }}>
-          {t('profilAd.title')}
-        </AppText>
-        <AppText variant="caption" style={styles.lead}>
-          {t('profilAd.lead')}
-        </AppText>
-      </View>
-
-      <Surface style={styles.form}>
-        <Field
-          label={t('profilAd.label')}
-          value={name}
-          onChangeText={setName}
-          placeholder={t('profilAd.placeholder')}
-          autoCapitalize="words"
-          maxLength={32}
-        />
-        {error ? (
-          <AppText variant="caption" style={styles.err}>
-            {error}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[
+          styles.screen,
+          {
+            paddingTop: insets.top + spacing.lg,
+            paddingBottom: insets.bottom + spacing.lg + kb.androidInset,
+          },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
+        <View style={styles.hero}>
+          <View style={styles.iconWrap}>
+            <Ionicons name="person-circle-outline" size={40} color={colors.offer} />
+          </View>
+          <AppText variant="title" style={{ marginTop: spacing.md, textAlign: 'center' }}>
+            {t('profilAd.title')}
           </AppText>
-        ) : null}
-        <PrimaryButton
-          label={busy ? t('profilAd.saving') : t('profilAd.continue')}
-          onPress={onSave}
-          disabled={busy}
-        />
-      </Surface>
-    </View>
+          <AppText variant="caption" style={styles.lead}>
+            {t('profilAd.lead')}
+          </AppText>
+        </View>
+
+        <Surface style={styles.form}>
+          <Field
+            label={t('profilAd.label')}
+            value={name}
+            onChangeText={setName}
+            placeholder={t('profilAd.placeholder')}
+            autoCapitalize="words"
+            maxLength={32}
+          />
+          {error ? (
+            <AppText variant="caption" style={styles.err}>
+              {error}
+            </AppText>
+          ) : null}
+          <PrimaryButton
+            label={busy ? t('profilAd.saving') : t('profilAd.continue')}
+            onPress={onSave}
+            disabled={busy}
+          />
+        </Surface>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
-    flex: 1,
+    flexGrow: 1,
     backgroundColor: colors.canvas,
     paddingHorizontal: spacing.lg,
     justifyContent: 'center',

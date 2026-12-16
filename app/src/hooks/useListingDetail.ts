@@ -173,8 +173,8 @@ export function useListingDetail(listingId: string | undefined) {
         toast(t('listingDetail.toastRespondQueued'));
       } else {
         toast(t('listingDetail.toastRespondSent'));
+        void notifyThreadEvent('reply');
       }
-      void notifyThreadEvent('reply');
       invalidateDetail();
     },
     onError: (e) => {
@@ -187,15 +187,19 @@ export function useListingDetail(listingId: string | undefined) {
   const acceptMutation = useMutation({
     mutationFn: async (responseId: string) => {
       if (!listing || !uid) throw new Error('missing context');
-      await acceptResponseByOwner({
+      return acceptResponseByOwner({
         listingId: listing.id,
         responseId,
         ownerId: uid,
       });
     },
-    onSuccess: () => {
-      toast(t('listingDetail.toastAccept'));
-      void notifyThreadEvent('accept');
+    onSuccess: (result) => {
+      toast(
+        result?.queued
+          ? t('listingDetail.toastAcceptQueued')
+          : t('listingDetail.toastAccept'),
+      );
+      if (!result?.queued) void notifyThreadEvent('accept');
       setConfirm(null);
       invalidateDetail();
     },

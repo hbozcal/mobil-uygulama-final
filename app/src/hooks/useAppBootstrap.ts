@@ -1,4 +1,3 @@
-import * as Network from 'expo-network';
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
 import { syncBlocksFromServer } from '../lib/blocks';
@@ -7,7 +6,7 @@ import { reportSilent } from '../lib/reportError';
 import { softSyncPushToken } from '../lib/push';
 import { ensureSessionToken, getSession } from '../lib/session';
 import { flushPendingDrafts, seedIfEmpty } from '../repository/listingsRepo';
-import { flushOutbox, syncMahalle } from '../repository/syncRepo';
+import { flushOutbox, isOnline, syncMahalle } from '../repository/syncRepo';
 import { getApiBaseUrl, validateApiConfigOrThrow } from '../services/apiConfig';
 import type { Session } from '../types';
 
@@ -15,8 +14,7 @@ import type { Session } from '../types';
 async function runBackgroundSync(s: Session): Promise<void> {
   if (!s.mahalleId) return;
   try {
-    const net = await Network.getNetworkStateAsync();
-    const online = !!net.isConnected && net.isInternetReachable !== false;
+    const online = await isOnline();
     if (!online || !getApiBaseUrl()) return;
     try {
       await ensureSessionToken();
@@ -48,8 +46,9 @@ export function useAppBootstrap() {
 
   useEffect(() => {
     let alive = true;
+    let finished = false;
     const bootTimeout = setTimeout(() => {
-      if (!alive) return;
+      if (!alive || finished) return;
       setError((prev) => prev ?? t('errors.bootTimeout'));
     }, 12000);
 
@@ -70,7 +69,9 @@ export function useAppBootstrap() {
           }
         }
         if (!alive) return;
+        finished = true;
         clearTimeout(bootTimeout);
+        setError(null);
         setSession(s);
         setReady(true);
         // Ağ işleri UI’yi bloklamaz

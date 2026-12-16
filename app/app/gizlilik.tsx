@@ -14,7 +14,7 @@ export default function GizlilikScreen() {
         styles.wrap,
         { paddingTop: spacing.lg, paddingBottom: insets.bottom + spacing.lg },
       ]}
-      style={{ backgroundColor: colors.canvas }}
+      style={{ flex: 1, backgroundColor: colors.canvas }}
     >
       <AppText variant="title" style={{ marginBottom: spacing.sm }}>
         {t('gizlilik.title')}

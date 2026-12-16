@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
   Image,
+  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,6 +18,9 @@ import { useDebouncedDraft } from '../../src/hooks/useDebouncedDraft';
 import { usePhotoPicker } from '../../src/hooks/usePhotoPicker';
 import { t } from '../../src/i18n';
 import { GEO } from '../../src/lib/geoPolicy';
+import { reportSilent } from '../../src/lib/reportError';
+import { withTimeout } from '../../src/lib/withTimeout';
+import { useFormKeyboard } from '../../src/lib/useFormKeyboard';
 import {
   listingDraftSchema,
   type ListingDraftFormValues,
@@ -26,7 +30,11 @@ import {
   getLatestDraft,
   publishListing,
 } from '../../src/repository/listingsRepo';
-import { useSession, useSessionProfile } from '../../src/store/sessionStore';
+import {
+  useSession,
+  useSessionProfile,
+  useSessionStore,
+} from '../../src/store/sessionStore';
 import { useUiToastStore } from '../../src/store/uiToastStore';
 import { colors, radii, spacing, touch } from '../../src/theme';
 import type { ListingType } from '../../src/types';
@@ -39,6 +47,7 @@ function firstParam(v: string | string[] | undefined): string {
 export default function IlanVerScreen() {
   const { uid, displayName, mahalleId } = useSessionProfile();
   const session = useSession();
+  const sessionHydrated = useSessionStore((s) => s.hydrated);
   const params = useLocalSearchParams<{
     type?: string;
     title?: string;
@@ -46,6 +55,7 @@ export default function IlanVerScreen() {
     disaster?: string;
   }>();
   const toast = useUiToastStore((s) => s.show);
+  const kb = useFormKeyboard();
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [draftId, setDraftId] = useState<string | undefined>();
   const [online, setOnline] = useState(true);
@@ -132,16 +142,30 @@ export default function IlanVerScreen() {
           });
         }
       }
-      const state = await Network.getNetworkStateAsync();
-      setOnline(!!state.isConnected && state.isInternetReachable !== false);
+      try {
+        const state = await withTimeout(
+          Network.getNetworkStateAsync(),
+          4_000,
+          'online-timeout',
+        );
+        setOnline(!!state.isConnected && state.isInternetReachable !== false);
+      } catch (e) {
+        reportSilent(e, { where: 'ilan-ver.online' });
+        setOnline(false);
+      }
     })();
   }, [reset, setBaselineFromLoaded, params.title, params.description, params.type, params.disaster]);
 
   const submitPublish = handleSubmit(async (values) => {
     setBusy(true);
     try {
-      const net = await Network.getNetworkStateAsync();
-      const isOnline = !!net.isConnected && net.isInternetReachable !== false;
+      let isOnline = false;
+      try {
+        const net = await withTimeout(Network.getNetworkStateAsync(), 4_000, 'online-timeout');
+        isOnline = !!net.isConnected && net.isInternetReachable !== false;
+      } catch (e) {
+        reportSilent(e, { where: 'ilan-ver.publishOnline' });
+      }
       setOnline(isOnline);
 
       if (!isOnline) {
@@ -153,6 +177,10 @@ export default function IlanVerScreen() {
 
       if (!mahalleId) {
         toast(t('ilanVer.toastMahalleRequired'));
+        return;
+      }
+      if (!sessionHydrated || !uid) {
+        toast(t('common.busy'));
         return;
       }
 
@@ -187,10 +215,16 @@ export default function IlanVerScreen() {
   });
 
   return (
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: colors.canvas }}
+      behavior={kb.behavior}
+      keyboardVerticalOffset={kb.keyboardVerticalOffset}
+    >
     <ScrollView
-      contentContainerStyle={styles.wrap}
+      contentContainerStyle={[styles.wrap, { paddingBottom: 48 + kb.androidInset }]}
       keyboardShouldPersistTaps="handled"
-      style={{ backgroundColor: colors.canvas }}
+      keyboardDismissMode="on-drag"
+      style={{ flex: 1, backgroundColor: colors.canvas }}
     >
       {!online && (
         <View style={styles.banner} accessibilityRole="alert">
@@ -234,7 +268,12 @@ export default function IlanVerScreen() {
                   />
                   <AppText
                     variant="bodyStrong"
-                    style={{ color: active ? colors.white : colors.ink }}
+                    numberOfLines={2}
+                    style={{
+                      flexShrink: 1,
+                      textAlign: 'center',
+                      color: active ? colors.white : colors.ink,
+                    }}
                   >
                     {listingType === 'need' ? t('ilanVer.typeNeed') : t('ilanVer.typeOffer')}
                   </AppText>
@@ -300,7 +339,7 @@ export default function IlanVerScreen() {
         {t('ilanVer.photoLabel')}
       </AppText>
       <View style={styles.row}>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <SecondaryButton
             label={t('ilanVer.cameraButton')}
             onPress={() => {
@@ -308,7 +347,7 @@ export default function IlanVerScreen() {
             }}
           />
         </View>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <SecondaryButton
             label={t('ilanVer.galleryButton')}
             onPress={() => {
@@ -334,6 +373,7 @@ export default function IlanVerScreen() {
         />
       </View>
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -352,6 +392,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10, marginBottom: 8 },
   typeBtn: {
     flex: 1,
+    minWidth: 0,
     minHeight: touch.min,
     borderWidth: 1.5,
     borderColor: colors.line,

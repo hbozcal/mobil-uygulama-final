@@ -24,6 +24,20 @@ function bearer(token) {
 }
 
 describe('KomşuKapısı API v1', () => {
+  it('POST /v1/session keeps a free client uid', async () => {
+    const uid = 'u_client_keep_01';
+    const res = await request(app)
+      .post('/v1/session')
+      .send({ displayName: 'Yerel', mahalleId: MAHALLE_ID, uid })
+      .expect(201);
+    expect(res.body.uid).toBe(uid);
+    const again = await request(app)
+      .post('/v1/session')
+      .send({ displayName: 'Baska', uid })
+      .expect(201);
+    expect(again.body.uid).not.toBe(uid);
+  });
+
   it('GET /health returns ok and api v1', async () => {
     const res = await request(app).get('/health').expect(200);
     expect(res.body.ok).toBe(true);
@@ -328,6 +342,40 @@ describe('KomşuKapısı API v1', () => {
         .expect(403);
     });
 
+    it('aynı yanıtı iki kez kabul → idempotent', async () => {
+      const owner = await request(app)
+        .post('/v1/session')
+        .send({ displayName: 'Sahip2', mahalleId: MAHALLE_ID })
+        .expect(201);
+      const helper = await request(app)
+        .post('/v1/session')
+        .send({ displayName: 'Yardımcı2', mahalleId: MAHALLE_ID })
+        .expect(201);
+      const lst = await request(app)
+        .post(`/v1/mahalle/${MAHALLE_ID}/listings`)
+        .set(bearer(owner.body.token))
+        .send({ type: 'need', title: 'Çift kabul', description: 'd' })
+        .expect(201);
+      const rsp = await request(app)
+        .post(`/v1/listings/${lst.body.id}/responses`)
+        .set(bearer(helper.body.token))
+        .send({ message: 'Ben' })
+        .expect(201);
+      const first = await request(app)
+        .post(`/v1/listings/${lst.body.id}/responses/${rsp.body.response.id}/accept`)
+        .set(bearer(owner.body.token))
+        .send({})
+        .expect(200);
+      expect(first.body.response.kind).toBe('accept');
+      const second = await request(app)
+        .post(`/v1/listings/${lst.body.id}/responses/${rsp.body.response.id}/accept`)
+        .set(bearer(owner.body.token))
+        .send({})
+        .expect(200);
+      expect(second.body.response.kind).toBe('accept');
+      expect(second.body.response.id).toBe(first.body.response.id);
+    });
+
     it('DELETE ile withdrawn; açık listede görünmez, GET ile erişilir', async () => {
       const withdrawn = await request(app)
         .delete(`/v1/listings/${faz2ListingId}`)
@@ -360,6 +408,82 @@ describe('KomşuKapısı API v1', () => {
         .delete(`/v1/listings/${another.body.id}`)
         .set(bearer(otherToken))
         .expect(403);
+    });
+
+    it('aynı client id ile yanıt tekrar POST → dedupe', async () => {
+      const created = await request(app)
+        .post('/v1/mahalle/' + MAHALLE_ID + '/listings')
+        .set(bearer(faz2Token))
+        .send({
+          id: 'lst_dedupe_rsp',
+          type: 'need',
+          title: 'Dedupe yanıt',
+          description: 'x',
+        })
+        .expect(201);
+
+      const lid = created.body.id;
+      const first = await request(app)
+        .post(`/v1/listings/${lid}/responses`)
+        .set(bearer(otherToken))
+        .send({ id: 'rsp_dedupe_1', message: 'bir' })
+        .expect(201);
+      const second = await request(app)
+        .post(`/v1/listings/${lid}/responses`)
+        .set(bearer(otherToken))
+        .send({ id: 'rsp_dedupe_1', message: 'iki' })
+        .expect(201);
+      expect(second.body.response.id).toBe(first.body.response.id);
+      expect(second.body.response.message).toBe('bir');
+
+      const list = await request(app)
+        .get(`/v1/listings/${lid}/responses`)
+        .expect(200);
+      const same = list.body.filter((r) => r.id === 'rsp_dedupe_1');
+      expect(same).toHaveLength(1);
+    });
+
+    it('aynı client id ile ilan tekrar POST → tek kayıt', async () => {
+      const id = 'lst_dedupe_pub';
+      const first = await request(app)
+        .post(`/v1/mahalle/${MAHALLE_ID}/listings`)
+        .set(bearer(faz2Token))
+        .send({ id, type: 'need', title: 'Ilk', description: 'a' })
+        .expect(201);
+      const second = await request(app)
+        .post(`/v1/mahalle/${MAHALLE_ID}/listings`)
+        .set(bearer(faz2Token))
+        .send({ id, type: 'need', title: 'Ikinci', description: 'b' })
+        .expect(201);
+      expect(second.body.id).toBe(first.body.id);
+      expect(second.body.title).toBe('Ilk');
+      const snap = await request(app).get(`/v1/mahalle/${MAHALLE_ID}/snapshot`).expect(200);
+      const hits = snap.body.listings.filter((l) => l.id === id);
+      expect(hits).toHaveLength(1);
+      expect(hits[0].title).toBe('Ilk');
+    });
+
+    it('tamamlanmış ilana yanıt → 400', async () => {
+      const created = await request(app)
+        .post('/v1/mahalle/' + MAHALLE_ID + '/listings')
+        .set(bearer(faz2Token))
+        .send({
+          type: 'need',
+          title: 'Bitmiş ilan',
+          description: 'x',
+        })
+        .expect(201);
+      await request(app)
+        .patch(`/v1/listings/${created.body.id}`)
+        .set(bearer(faz2Token))
+        .send({ status: 'completed' })
+        .expect(200);
+
+      await request(app)
+        .post(`/v1/listings/${created.body.id}/responses`)
+        .set(bearer(otherToken))
+        .send({ message: 'geç' })
+        .expect(400);
     });
 
     it('accept + complete birlikte ilanı tamamlar', async () => {

@@ -40,13 +40,13 @@ export function DetailBody({
       )}
       {isOwner && !done ? (
         <View style={[styles.row, { marginBottom: spacing.md }]}>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <SecondaryButton
               label={t('listingDetail.edit')}
               onPress={() => router.push(`/ilan/${listing.id}/duzenle` as Href)}
             />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <SecondaryButton
               label={busy ? t('listingDetail.busy') : t('listingDetail.withdraw')}
               onPress={onRequestWithdraw}

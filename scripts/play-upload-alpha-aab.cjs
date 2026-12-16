@@ -182,6 +182,35 @@ async function main() {
     if (hasVer && !uploading) break;
   }
 
+  // Sürüm adı zorunlu (Play validation)
+  const nameInput = page.locator(
+    'input[aria-label*="Sürüm adı"], input[aria-label*="Release name"], input[name*="releaseName"]',
+  );
+  if (await nameInput.count()) {
+    try {
+      await nameInput.first().fill('1.0.2', { timeout: 10000 });
+      console.log('RELEASE_NAME_OK');
+    } catch (e) {
+      console.warn('RELEASE_NAME_SKIP', e.message);
+    }
+  } else {
+    await page.evaluate(() => {
+      const labels = [...document.querySelectorAll('label, span, div')].filter((el) =>
+        /Sürüm adı|Release name/i.test(el.textContent || ''),
+      );
+      for (const lab of labels) {
+        const root = lab.closest('material-input, .form-field, div') || lab.parentElement;
+        const input = root && root.querySelector('input');
+        if (input) {
+          input.focus();
+          input.value = '1.0.2';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+    });
+  }
+
   const notes = page.locator(
     'textarea[aria-label*="Sürüm notu"], textarea[aria-label*="Release notes"], textarea',
   );
@@ -194,15 +223,25 @@ async function main() {
     }
   }
 
-  const save = page.getByRole('button', {
-    name: /Kaydet|Save|İncelemeye gönder|Review release|Değişiklikleri kaydet/i,
-  });
-  if (await save.count()) {
-    const disabled = await save.first().isDisabled().catch(() => true);
-    console.log('SAVE disabled=', disabled, 'count=', await save.count());
+  // Önce taslak kaydet / ileri
+  for (const name of [
+    /Taslak olarak kaydet/i,
+    /Save as draft/i,
+    /İleri/i,
+    /Next/i,
+    /Kaydet/i,
+    /Save/i,
+    /İncelemeye gönder/i,
+    /Review release/i,
+  ]) {
+    const btn = page.getByRole('button', { name });
+    if (!(await btn.count())) continue;
+    const disabled = await btn.first().isDisabled().catch(() => true);
+    console.log('BTN', String(name), 'disabled=', disabled);
     if (!disabled) {
-      await save.first().click({ force: true });
+      await btn.first().click({ force: true });
       await sleep(4000);
+      break;
     }
   }
 

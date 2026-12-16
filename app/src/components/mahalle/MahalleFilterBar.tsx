@@ -25,6 +25,7 @@ export function MahalleFilterBar({
   return (
     <ScrollView
       horizontal
+      nestedScrollEnabled
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.filters}
       accessibilityRole="tablist"

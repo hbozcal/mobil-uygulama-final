@@ -19,7 +19,7 @@ export function MahalleHeader({
     <View style={styles.headerRow}>
       <View style={styles.chip} accessibilityRole="text">
         <Ionicons name="location" size={14} color={colors.offer} style={{ marginRight: 4 }} />
-        <AppText variant="caption" style={styles.chipText}>
+        <AppText variant="caption" style={styles.chipText} numberOfLines={1}>
           {mahalleName
             ? t('mahalleHome.chip', { name: mahalleName, radius: radiusLabel })
             : t('mahalleHome.notSelected')}
@@ -32,7 +32,7 @@ export function MahalleHeader({
         accessibilityLabel={t('mahalleHome.changeA11y')}
         style={styles.changeHit}
       >
-        <AppText variant="bodyStrong" style={styles.changeText}>
+        <AppText variant="bodyStrong" numberOfLines={1} style={styles.changeText}>
           {t('mahalleHome.change')}
         </AppText>
       </Pressable>
@@ -47,8 +47,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   chip: {
+    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.offerBg,
@@ -56,7 +60,12 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: radii.md,
   },
-  chipText: { color: colors.offer, fontFamily: 'Inter_600SemiBold' },
-  changeHit: { minHeight: touch.min, justifyContent: 'center', paddingHorizontal: 4 },
+  chipText: { flexShrink: 1, color: colors.offer, fontFamily: 'Inter_600SemiBold' },
+  changeHit: {
+    flexShrink: 0,
+    minHeight: touch.min,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
   changeText: { fontSize: 13, color: colors.ink },
 });

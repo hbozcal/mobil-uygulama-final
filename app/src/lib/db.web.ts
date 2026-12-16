@@ -53,6 +53,44 @@ function restore() {
 
 let ready = false;
 
+/** Eski web satırları idempotency anahtarını `synced` alanına yazmıştı. */
+function repairOutboxRow(row: Row): Row {
+  const synced = row.synced;
+  if (
+    typeof synced === 'string' &&
+    synced !== '0' &&
+    synced !== '1' &&
+    Number.isNaN(Number(synced))
+  ) {
+    if (row.idempotencyKey == null || row.idempotencyKey === '') {
+      row.idempotencyKey = synced;
+    }
+    row.synced = 0;
+  }
+  if (row.attempts == null || Number.isNaN(Number(row.attempts))) row.attempts = 0;
+  return row;
+}
+
+function repairStoredOutbox() {
+  let changed = false;
+  for (const [id, row] of store.outbox) {
+    const beforeKey = row.idempotencyKey;
+    const beforeSynced = row.synced;
+    repairOutboxRow(row);
+    if (row.idempotencyKey !== beforeKey || row.synced !== beforeSynced) {
+      store.outbox.set(id, row);
+      changed = true;
+    }
+  }
+  if (changed) persist();
+}
+
+function outboxIsPending(synced: unknown): boolean {
+  if (synced == null || synced === 0 || synced === '0') return true;
+  if (typeof synced === 'string' && Number.isNaN(Number(synced))) return true;
+  return Number(synced) === 0;
+}
+
 function pkFor(table: string, row: Row): string {
   if (table === 'drafts') return String(row.localId);
   if (table === 'meta') return String(row.key);
@@ -120,16 +158,28 @@ class MemoryDb {
     }
 
     if (/^INSERT OR REPLACE INTO outbox/i.test(s) || /^INSERT INTO outbox/i.test(s)) {
-      const row = {
-        id: params[0],
-        op: params[1],
-        payloadJson: params[2],
-        createdAt: params[3],
-        synced: params[4] ?? 0,
-        idempotencyKey: params[5] ?? null,
-        attempts: params[6] ?? 0,
-      };
-      store.outbox.set(String(row.id), row);
+      // syncRepo: VALUES (?, ?, ?, ?, 0, ?, 0) — synced/attempts literal, 5. bağ idempotencyKey
+      const literalSynced = /,\s*0\s*,\s*\?\s*,\s*0\s*\)/i.test(s);
+      const row = literalSynced
+        ? {
+            id: params[0],
+            op: params[1],
+            payloadJson: params[2],
+            createdAt: params[3],
+            synced: 0,
+            idempotencyKey: params[4] ?? null,
+            attempts: 0,
+          }
+        : {
+            id: params[0],
+            op: params[1],
+            payloadJson: params[2],
+            createdAt: params[3],
+            synced: params[4] ?? 0,
+            idempotencyKey: params[5] ?? null,
+            attempts: params[6] ?? 0,
+          };
+      store.outbox.set(String(row.id), repairOutboxRow(row));
       persist();
       return { changes: 1, lastInsertRowId: 0 };
     }
@@ -194,6 +244,30 @@ class MemoryDb {
         persist();
       }
       return { changes: 1, lastInsertRowId: 0 };
+    }
+
+    if (/^UPDATE outbox SET synced = 1 WHERE idempotencyKey/i.test(s)) {
+      const key = String(params[0]);
+      let changes = 0;
+      for (const [id, row] of store.outbox) {
+        if (row.idempotencyKey === key && Number(row.synced) === 0) {
+          row.synced = 1;
+          store.outbox.set(id, row);
+          changes += 1;
+        }
+      }
+      if (changes) persist();
+      return { changes, lastInsertRowId: 0 };
+    }
+
+    if (/^UPDATE outbox SET payloadJson/i.test(s)) {
+      const row = store.outbox.get(String(params[1]));
+      if (row) {
+        row.payloadJson = params[0];
+        store.outbox.set(String(params[1]), row);
+        persist();
+      }
+      return { changes: row ? 1 : 0, lastInsertRowId: 0 };
     }
 
     if (/^UPDATE outbox SET attempts/i.test(s)) {
@@ -332,22 +406,31 @@ class MemoryDb {
       return [...store.drafts.values()] as unknown as T[];
     }
 
-    if (/SELECT id FROM outbox WHERE idempotencyKey/i.test(s)) {
+    if (/SELECT .+ FROM outbox WHERE idempotencyKey/i.test(s)) {
       const key = String(params[0]);
       const hit = [...store.outbox.values()].find(
-        (o) => o.idempotencyKey === key && Number(o.synced) === 0,
+        (o) => o.idempotencyKey === key && outboxIsPending(o.synced),
       );
-      return hit ? ([{ id: hit.id }] as unknown as T[]) : [];
+      return hit
+        ? ([
+            {
+              id: hit.id,
+              payloadJson: hit.payloadJson,
+              createdAt: hit.createdAt,
+              attempts: hit.attempts ?? 0,
+            },
+          ] as unknown as T[])
+        : [];
     }
 
     if (/SELECT \* FROM outbox WHERE synced = 0/i.test(s)) {
       return [...store.outbox.values()]
-        .filter((o) => Number(o.synced) === 0)
+        .filter((o) => outboxIsPending(o.synced))
         .sort((a, b) => Number(a.createdAt) - Number(b.createdAt)) as unknown as T[];
     }
 
     if (/SELECT COUNT\(\*\) as c FROM outbox WHERE synced = 0/i.test(s)) {
-      const c = [...store.outbox.values()].filter((o) => Number(o.synced) === 0).length;
+      const c = [...store.outbox.values()].filter((o) => outboxIsPending(o.synced)).length;
       return [{ c }] as unknown as T[];
     }
 
@@ -361,6 +444,7 @@ const memoryDb = new MemoryDb();
 export async function getDb() {
   if (!ready) {
     restore();
+    repairStoredOutbox();
     ready = true;
   }
   return memoryDb as unknown as import('expo-sqlite').SQLiteDatabase;
