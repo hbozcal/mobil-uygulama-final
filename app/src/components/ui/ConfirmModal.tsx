@@ -1,5 +1,14 @@
-import { Modal, StyleSheet, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../../i18n';
+import { useFormKeyboard } from '../../lib/useFormKeyboard';
 import { colors, radii, spacing } from '../../theme';
 import { AppText, PrimaryButton, SecondaryButton } from '../ui';
 
@@ -26,6 +35,12 @@ export function ConfirmModal({
   onCancel,
   onConfirm,
 }: ConfirmModalProps) {
+  const insets = useSafeAreaInsets();
+  const kb = useFormKeyboard({ header: false });
+  const { height: winH, width: winW } = useWindowDimensions();
+  const narrow = winW < 360;
+  const maxCardH = Math.max(220, winH - insets.top - insets.bottom - spacing.lg * 2);
+
   return (
     <Modal
       visible={visible}
@@ -34,22 +49,38 @@ export function ConfirmModal({
       onRequestClose={onCancel}
       accessibilityViewIsModal
     >
-      <View style={styles.backdrop}>
-        <View style={styles.card} accessibilityRole="alert">
+      <KeyboardAvoidingView style={styles.flex} behavior={kb.behavior}>
+      <View
+        style={[
+          styles.backdrop,
+          {
+            paddingTop: insets.top + spacing.md,
+            paddingBottom: insets.bottom + spacing.md + kb.androidInset,
+          },
+        ]}
+      >
+        <View style={[styles.card, { maxHeight: maxCardH }]} accessibilityRole="alert">
           <AppText variant="headline" style={{ marginBottom: spacing.sm }}>
             {title}
           </AppText>
-          <AppText variant="caption" style={{ marginBottom: spacing.md, lineHeight: 20 }}>
-            {message}
-          </AppText>
-          <View style={styles.row}>
-            <View style={{ flex: 1 }}>
+          <ScrollView
+            style={{ maxHeight: Math.max(96, maxCardH - 168), flexGrow: 0 }}
+            contentContainerStyle={{ paddingBottom: spacing.sm }}
+            keyboardShouldPersistTaps="handled"
+            bounces={false}
+          >
+            <AppText variant="caption" style={{ marginBottom: spacing.md, lineHeight: 20 }}>
+              {message}
+            </AppText>
+          </ScrollView>
+          <View style={[styles.row, narrow && styles.rowStack]}>
+            <View style={narrow ? styles.actionStack : styles.action}>
               <SecondaryButton
                 label={cancelLabel ?? t('common.cancel')}
                 onPress={onCancel}
               />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={narrow ? styles.actionStack : styles.action}>
               <PrimaryButton
                 label={busy ? t('listingDetail.busy') : confirmLabel}
                 onPress={onConfirm}
@@ -60,18 +91,23 @@ export function ConfirmModal({
           </View>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.35)',
     justifyContent: 'center',
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
   },
   card: {
+    width: '100%',
+    maxWidth: 420,
+    alignSelf: 'center',
     backgroundColor: colors.white,
     borderRadius: radii.lg,
     padding: spacing.lg,
@@ -79,4 +115,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   row: { flexDirection: 'row', gap: 10 },
+  rowStack: { flexDirection: 'column' },
+  action: { flex: 1, minWidth: 0 },
+  actionStack: { minWidth: 0 },
 });

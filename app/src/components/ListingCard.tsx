@@ -88,7 +88,8 @@ export const ListingCard = memo(function ListingCard({
             ) : null}
             <AppText
               variant="caption"
-              style={{ color: colors.mutedSoft }}
+              numberOfLines={1}
+              style={{ color: colors.mutedSoft, flexShrink: 1 }}
               accessibilityLabel={formatRelativeTimeTr(item.createdAt)}
             >
               {formatRelativeTimeTr(item.createdAt)}
@@ -115,7 +116,11 @@ export const ListingCard = memo(function ListingCard({
           )}
           <View style={styles.meta}>
             <Ionicons name="person-outline" size={12} color={colors.mutedSoft} />
-            <AppText variant="caption" style={{ color: colors.mutedSoft, marginLeft: 4, flex: 1 }}>
+            <AppText
+              variant="caption"
+              numberOfLines={1}
+              style={{ color: colors.mutedSoft, marginLeft: 4, flex: 1, minWidth: 0 }}
+            >
               {item.authorName}
             </AppText>
             <View
@@ -180,7 +185,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 6,
   },
-  topLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  topLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -202,15 +207,16 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: 'Inter_600SemiBold',
   },
-  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  timeRow: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
   favHit: {
     minWidth: touch.min,
     minHeight: touch.min,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
   statusPill: {
+    flexShrink: 0,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: radii.sm,

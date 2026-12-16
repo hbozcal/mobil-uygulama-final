@@ -110,9 +110,23 @@ export const reportSchema = z.object({
   createdAt: z.number(),
 });
 
+/**
+ * Snapshot satırı: `withdrawn` açık ilana çevrilmez (istemci soft-delete).
+ * Tip olarak ListingStatus + withdrawn string korunur; merge katmanı süzer.
+ */
+const snapshotListingSchema = listingSchema
+  .omit({ status: true })
+  .extend({ status: z.string() })
+  .transform((row) => {
+    if (row.status === 'withdrawn') {
+      return { ...row, status: 'withdrawn' as ListingParsed['status'] };
+    }
+    return { ...row, status: normalizeStatus(row.status) };
+  });
+
 export const mahalleSnapshotSchema = z.object({
   mahalleId: z.string(),
-  listings: z.array(listingSchema),
+  listings: z.array(snapshotListingSchema),
   responses: z.array(listingResponseSchema),
   revisedAt: z.number(),
 });

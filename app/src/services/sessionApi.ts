@@ -10,6 +10,7 @@ export type ApiSession = Session & {
 export async function createSession(body: {
   displayName?: string;
   mahalleId?: string | null;
+  uid?: string;
 }): Promise<ApiSession> {
   return apiFetch('/v1/session', {
     method: 'POST',

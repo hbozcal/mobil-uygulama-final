@@ -31,7 +31,7 @@ export function MahalleSearchBar({
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={t('mahalleHome.clearSearchA11y')}
-          style={{ padding: 4 }}
+          style={styles.clear}
         >
           <Ionicons name="close-circle" size={18} color={colors.mutedSoft} />
         </Pressable>
@@ -54,6 +54,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   searchIcon: { marginRight: 8 },
+  clear: {
+    minWidth: touch.min,
+    minHeight: touch.min,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   search: {
     flex: 1,
     minHeight: touch.min - 2,

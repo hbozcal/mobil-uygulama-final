@@ -3,9 +3,35 @@ import {
   emptyOkSchema,
   listingSchema,
   mahalleListingsResponseSchema,
+  mahalleSnapshotSchema,
   neighborhoodSchema,
   verifyNeighborhoodSchema,
 } from './schemas';
+
+describe('mahalleSnapshotSchema', () => {
+  it('keeps withdrawn listings withdrawn', () => {
+    const parsed = mahalleSnapshotSchema.parse({
+      mahalleId: 'm',
+      listings: [
+        {
+          id: '1',
+          type: 'need',
+          title: 't',
+          description: 'd',
+          status: 'withdrawn',
+          authorId: 'u',
+          authorName: 'U',
+          mahalleId: 'm',
+          createdAt: 1,
+          updatedAt: 2,
+        },
+      ],
+      responses: [],
+      revisedAt: 2,
+    });
+    expect(parsed.listings[0]?.status).toBe('withdrawn');
+  });
+});
 
 describe('listingSchema', () => {
   it('normalizes legacy closed status', () => {

@@ -2,10 +2,16 @@ import { getDb } from '../lib/db';
 import { normalizeStatus } from '../lib/status';
 import type { Listing, ListingResponse } from '../types';
 
+/** Geri çekilmiş satır açık ilana dönüşmez (feed ayrıca süzer). */
+function persistedStatus(raw: string | null | undefined): string {
+  if (raw === 'withdrawn') return 'withdrawn';
+  return normalizeStatus(raw);
+}
+
 export function mapListing(row: Listing): Listing {
   return {
     ...row,
-    status: normalizeStatus(row.status),
+    status: persistedStatus(row.status) as Listing['status'],
     updatedAt: row.updatedAt || row.createdAt,
     h3Index: row.h3Index ?? undefined,
     visibilityRadiusMeters: row.visibilityRadiusMeters ?? undefined,
@@ -14,7 +20,7 @@ export function mapListing(row: Listing): Listing {
 
 export async function upsertListing(item: Listing) {
   const db = await getDb();
-  const status = normalizeStatus(item.status);
+  const status = persistedStatus(item.status);
   const updatedAt = item.updatedAt || item.createdAt || Date.now();
   await db.runAsync(
     `INSERT OR REPLACE INTO listings

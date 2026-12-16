@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import {
   DetailBody,
   DetailHeader,
@@ -15,11 +15,13 @@ import { ListingDetailSkeleton } from '../../src/components/ListingDetailSkeleto
 import { AppText, PrimaryButton } from '../../src/components/ui';
 import { useListingDetail } from '../../src/hooks/useListingDetail';
 import { t } from '../../src/i18n';
+import { useFormKeyboard } from '../../src/lib/useFormKeyboard';
 import { colors, spacing } from '../../src/theme';
 
 export default function IlanDetayScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const d = useListingDetail(id);
+  const kb = useFormKeyboard();
 
   if (d.isLoading) {
     return (
@@ -59,10 +61,16 @@ export default function IlanDetayScreen() {
           ),
         }}
       />
+      <KeyboardAvoidingView
+        style={{ flex: 1, backgroundColor: colors.canvas }}
+        behavior={kb.behavior}
+        keyboardVerticalOffset={kb.keyboardVerticalOffset}
+      >
       <ScrollView
-        contentContainerStyle={styles.wrap}
-        style={{ backgroundColor: colors.canvas }}
+        contentContainerStyle={[styles.wrap, { paddingBottom: 48 + kb.androidInset }]}
+        style={{ flex: 1, backgroundColor: colors.canvas }}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         <DetailHeader listing={listing} />
         <DetailPendingBanner count={d.pendingOps} />
@@ -113,6 +121,7 @@ export default function IlanDetayScreen() {
           </AppText>
         ) : null}
       </ScrollView>
+      </KeyboardAvoidingView>
       <DetailModals
         listing={listing}
         uid={d.uid}

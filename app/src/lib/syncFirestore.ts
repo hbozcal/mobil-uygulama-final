@@ -16,6 +16,19 @@ import type { Listing, ListingResponse, MahalleSnapshot } from '../types';
 
 export { isFirebaseConfigured };
 
+function listingFromRemote(id: string, raw: Listing): Listing {
+  const status =
+    String(raw.status) === 'withdrawn'
+      ? ('withdrawn' as Listing['status'])
+      : normalizeStatus(raw.status);
+  return { ...raw, id, status };
+}
+
+function statusForWrite(status: string): string {
+  if (status === 'withdrawn') return 'withdrawn';
+  return normalizeStatus(status);
+}
+
 export async function pullFirestore(mahalleId: string): Promise<MahalleSnapshot | null> {
   await ensureFirebaseAuth();
   const db = getFirestoreDb();
@@ -26,10 +39,7 @@ export async function pullFirestore(mahalleId: string): Promise<MahalleSnapshot 
     getDocs(collection(db, 'mahalle', mahalleId, 'responses')),
   ]);
 
-  const listings = listingsQs.docs.map((d) => {
-    const raw = d.data() as Listing;
-    return { ...raw, id: d.id, status: normalizeStatus(raw.status) };
-  });
+  const listings = listingsQs.docs.map((d) => listingFromRemote(d.id, d.data() as Listing));
   const responses = responsesQs.docs.map((d) => {
     const raw = d.data() as ListingResponse;
     return { ...raw, id: d.id };
@@ -63,7 +73,7 @@ export async function pushFirestore(snap: MahalleSnapshot): Promise<void> {
     const chunk = listingWrites.slice(i, i + BATCH);
     for (const item of chunk) {
       const ref = doc(db, 'mahalle', snap.mahalleId, 'listings', item.id);
-      batch.set(ref, { ...item, status: normalizeStatus(item.status) }, { merge: true });
+      batch.set(ref, { ...item, status: statusForWrite(String(item.status)) }, { merge: true });
     }
     batch.set(
       doc(db, 'mahalle', snap.mahalleId),
@@ -135,10 +145,7 @@ export function subscribeFirestore(
       unsubL = onSnapshot(
         collection(db, 'mahalle', mahalleId, 'listings'),
         (qs) => {
-          listings = qs.docs.map((d) => {
-            const raw = d.data() as Listing;
-            return { ...raw, id: d.id, status: normalizeStatus(raw.status) };
-          });
+          listings = qs.docs.map((d) => listingFromRemote(d.id, d.data() as Listing));
           readyListings = true;
           emit();
         },

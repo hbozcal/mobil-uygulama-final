@@ -28,6 +28,18 @@ describe('mergeListing', () => {
     expect(m.updatedAt).toBe(2000);
   });
 
+  it('keeps withdrawn even when the other copy is a newer open row', () => {
+    const open = listing({ id: '1', status: 'open', title: 'stale', updatedAt: 9_000 });
+    const gone = listing({
+      id: '1',
+      status: 'withdrawn' as Listing['status'],
+      title: 'gone',
+      updatedAt: 1_000,
+    });
+    expect(mergeListing(open, gone).status).toBe('withdrawn');
+    expect(mergeListings([open], [gone])[0]?.status).toBe('withdrawn');
+  });
+
   it('never regresses status when newer row has older lifecycle', () => {
     const a = listing({ id: '1', status: 'completed', title: 'done', updatedAt: 5000 });
     const b = listing({ id: '1', status: 'open', title: 'stale remote', updatedAt: 6000 });
@@ -61,6 +73,32 @@ describe('mergeResponses', () => {
     const merged = mergeResponses(local, remote);
     expect(merged).toHaveLength(1);
     expect(merged[0].message).toBe('b');
+  });
+
+  it('does not revert accept to reply when older reply has newer updatedAt', () => {
+    const accepted: ListingResponse = {
+      id: 'r1',
+      listingId: 'l1',
+      fromUserId: 'u',
+      fromUserName: 'U',
+      message: 'ok',
+      kind: 'accept',
+      createdAt: 1,
+      updatedAt: 5,
+    };
+    const staleReply: ListingResponse = {
+      id: 'r1',
+      listingId: 'l1',
+      fromUserId: 'u',
+      fromUserName: 'U',
+      message: 'ok',
+      kind: 'reply',
+      createdAt: 1,
+      updatedAt: 10,
+    };
+    const merged = mergeResponses([accepted], [staleReply]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].kind).toBe('accept');
   });
 
   it('deduplicates many ids and sorts by createdAt asc', () => {

@@ -18,6 +18,11 @@ import { browseCellsForSession, filterListingsByCells } from '../lib/feedGeoFilt
 import { readDisasterModeFlag } from '../lib/disasterMode';
 import { reportSilent } from '../lib/reportError';
 import { getSession } from '../lib/session';
+import { withTimeout } from '../lib/withTimeout';
+import {
+  verifiedSessionPatch,
+  verifySessionMahalleWithGps,
+} from '../lib/verifyMahalleSession';
 import { isApiConfigured } from '../services/apiConfig';
 import {
   filterListings,
@@ -33,17 +38,29 @@ import {
   syncMahalle,
 } from '../repository/syncRepo';
 import { useSessionStore } from '../store/sessionStore';
-import type { Listing } from '../types';
+import { useUiToastStore } from '../store/uiToastStore';
+import type { Listing, Neighborhood } from '../types';
 import { useInvalidateMahalleListings } from './useMahalleListings';
 import { useMahalleFilters } from './useMahalleFilters';
 
-const VERIFY_BANNER_DISMISS_KEY = 'komsukapisi.verifyBannerDismissedAt';
-const VERIFY_BANNER_TTL_MS = 24 * 60 * 60 * 1000;
+/** Dismiss edilen mahalle id — aynı mahallede tekrar zorlamaz (isteğe bağlı özellik). */
+const VERIFY_BANNER_DISMISS_KEY = 'komsukapisi.verifyBannerDismissedMahalle';
 
 export function useMahalleScreen() {
   const filters = useMahalleFilters();
   const session = useSessionStore((s) => s.session);
+  const patchSession = useSessionStore((s) => s.patch);
+  const toast = useUiToastStore((s) => s.show);
   const invalidateListings = useInvalidateMahalleListings();
+  const [verifyingLocation, setVerifyingLocation] = useState(false);
+  const verifyGenRef = useRef(0);
+  const verifyBusyRef = useRef(false);
+  const mountedRef = useRef(true);
+  const bannerDismissedRef = useRef<string | null>(null);
+  const [gpsMismatch, setGpsMismatch] = useState<{
+    neighborhood: Neighborhood;
+    placeHint: string;
+  } | null>(null);
 
   const [cacheItems, setCacheItems] = useState<Listing[]>([]);
   const [feedItems, setFeedItems] = useState<Listing[]>([]);
@@ -66,17 +83,31 @@ export function useMahalleScreen() {
   const [blockedUids, setBlockedUids] = useState<Set<string>>(() => new Set());
   const blockedRef = useRef<Set<string>>(new Set());
   const feedRequestRef = useRef(0);
+  const loadGenRef = useRef(0);
   const browseCellsRef = useRef<string[] | null>(null);
+  const mahalleH3Ref = useRef<string | null>(null);
 
-  const refreshFavorites = useCallback(async () => {
-    const ids = await getFavoriteIdSet();
-    setFavoriteIds(ids);
-    setFavoriteListings(await listFavoriteListings(ids));
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
-  const refreshLocalCache = useCallback(async (mid: string) => {
+  const refreshFavorites = useCallback(async (isCurrent?: () => boolean) => {
+    const ids = await getFavoriteIdSet();
+    if (isCurrent && !isCurrent()) return;
+    const favs = await listFavoriteListings(ids);
+    if (isCurrent && !isCurrent()) return;
+    setFavoriteIds(ids);
+    setFavoriteListings(favs);
+  }, []);
+
+  const refreshLocalCache = useCallback(async (mid: string, isCurrent?: () => boolean) => {
     const list = await listOpenByMahalle(mid);
+    if (isCurrent && !isCurrent()) return;
     const blocked = await getBlockedUidSet();
+    if (isCurrent && !isCurrent()) return;
     blockedRef.current = blocked;
     setBlockedUids(blocked);
     setCacheItems(filterByBlockedAuthors(list, blocked));
@@ -84,7 +115,7 @@ export function useMahalleScreen() {
   }, [invalidateListings]);
 
   const fetchFeedPage = useCallback(
-    async (mid: string, offset: number, append: boolean) => {
+    async (mid: string, offset: number, append: boolean): Promise<boolean> => {
       const req = ++feedRequestRef.current;
       if (offset === 0) setLoadingFeed(true);
       else setLoadingMore(true);
@@ -95,92 +126,168 @@ export function useMahalleScreen() {
           offset,
           cells: browseCellsRef.current ?? undefined,
         });
-        if (req !== feedRequestRef.current) return;
+        if (req !== feedRequestRef.current || !mountedRef.current) return false;
         const slice = filterListingsByCells(
           filterByBlockedAuthors(page.items, blockedRef.current),
           browseCellsRef.current,
-          mahalleH3,
+          mahalleH3Ref.current,
         );
         setFeedTotal(page.total);
         setFeedItems((prev) => (append ? [...prev, ...slice] : slice));
+        return true;
       } catch (e) {
-        if (req !== feedRequestRef.current) return;
+        if (req !== feedRequestRef.current || !mountedRef.current) return false;
         reportSilent(e, { where: 'useMahalleScreen.fetchFeedPage' });
-        setServerFeed(false);
-        setFeedItems([]);
-        setFeedTotal(0);
+        // Flaky ağda feed'i boşaltma / serverFeed flip etme — önceki liste + yerel cache kalsın
+        return false;
       } finally {
-        if (req === feedRequestRef.current) {
+        if (req === feedRequestRef.current && mountedRef.current) {
           setLoadingFeed(false);
           setLoadingMore(false);
         }
       }
     },
-    [filters.debouncedQuery, filters.filter, mahalleH3],
+    [filters.debouncedQuery, filters.filter],
   );
 
   const load = useCallback(async () => {
-    const s = session ?? (await getSession());
-    if (!s.mahalleId) return;
-    setMahalleId(s.mahalleId);
-
-    const online = await isOnline();
-    const useServer = online && isApiConfigured();
-    setServerFeed(useServer);
-    const pending = await countPendingOutbox();
-    const notes: string[] = [];
-    let showVerify = s.mahalleVerified !== true;
-    if (showVerify) {
+    const gen = ++loadGenRef.current;
+    const isCurrent = () => mountedRef.current && gen === loadGenRef.current;
+    let s = useSessionStore.getState().session ?? session;
+    if (!s) {
       try {
-        const raw = await AsyncStorage.getItem(VERIFY_BANNER_DISMISS_KEY);
-        const at = raw ? Number(raw) : 0;
-        if (at && Date.now() - at < VERIFY_BANNER_TTL_MS) showVerify = false;
+        s = await getSession();
       } catch (e) {
-        reportSilent(e, { where: 'useMahalleScreen.verifyBanner' });
+        reportSilent(e, { where: 'useMahalleScreen.load.session' });
+        if (isCurrent()) setInitialLoading(false);
+        return;
       }
     }
-    setUnverifiedBanner(showVerify);
-
-    if (online) {
-      await syncBlocksFromServer();
-      const n = await flushPendingDrafts({
-        uid: s.uid,
-        displayName: s.displayName,
-        mahalleId: s.mahalleId,
-      });
-      const sync = await syncMahalle(s.mahalleId);
-      if (n > 0) notes.push(t('mahalleHome.syncPublished', { count: n }));
-      if (sync.flushed > 0) notes.push(t('mahalleHome.syncFlushed', { count: sync.flushed }));
-    } else if (pending > 0) {
-      notes.push(t('mahalleHome.syncPending', { count: pending }));
-    } else if (!online) {
-      notes.push(t('mahalleHome.syncOffline'));
+    if (!isCurrent()) return;
+    if (!s.mahalleId) {
+      setInitialLoading(false);
+      return;
     }
-    setStatusNote(notes.length ? notes.join(' · ') : null);
+    const mahalleIdAtStart = s.mahalleId;
+    setMahalleId(mahalleIdAtStart);
 
-    await seedIfEmpty(s.mahalleId);
-    await refreshLocalCache(s.mahalleId);
+    try {
+      // Yerel liste önce: doğrulama ve ağ senkronu feed'i kilitlemesin.
+      try {
+        await seedIfEmpty(mahalleIdAtStart);
+      } catch (e) {
+        reportSilent(e, { where: 'useMahalleScreen.seedIfEmpty' });
+      }
+      if (!isCurrent()) return;
+      await refreshLocalCache(mahalleIdAtStart, isCurrent);
+      if (!isCurrent()) return;
 
-    const n = NEIGHBORHOODS.find((x) => x.id === s.mahalleId);
-    setMahalleName(n?.name ?? s.mahalleId);
-    const radius = s.browseRadiusMeters ?? GEO.BASE_RADIUS_M;
-    setBrowseRadiusM(radius);
-    const h3 = s.h3Index ?? n?.h3Index ?? null;
-    setMahalleH3(h3);
-    const cells = browseCellsForSession({
-      h3Index: h3,
-      browseRadiusMeters: radius,
-    });
-    browseCellsRef.current = cells;
-    setBrowseCells(cells);
+      const live = useSessionStore.getState().session;
+      const view = live?.mahalleId ? live : s;
+      const mid = view.mahalleId ?? mahalleIdAtStart;
+      const n = NEIGHBORHOODS.find((x) => x.id === mid);
+      setMahalleId(mid);
+      setMahalleName(n?.name ?? mid);
+      const radius = view.browseRadiusMeters ?? GEO.BASE_RADIUS_M;
+      setBrowseRadiusM(radius);
+      const h3 = view.h3Index ?? n?.h3Index ?? null;
+      mahalleH3Ref.current = h3;
+      setMahalleH3(h3);
+      const cells = browseCellsForSession({
+        h3Index: h3,
+        browseRadiusMeters: radius,
+      });
+      browseCellsRef.current = cells;
+      setBrowseCells(cells);
 
-    const disaster =
-      s.disasterMode === true || (await readDisasterModeFlag());
-    setDisasterModeState(disaster);
+      const disaster =
+        view.disasterMode === true || (await readDisasterModeFlag());
+      if (!isCurrent()) return;
+      setDisasterModeState(disaster);
+      await refreshFavorites(isCurrent);
+      if (!isCurrent()) return;
+      setInitialLoading(false);
 
-    if (useServer) await fetchFeedPage(s.mahalleId, 0, false);
-    await refreshFavorites();
-    setInitialLoading(false);
+      let showVerify = s.mahalleVerified !== true;
+      if (showVerify) {
+        try {
+          const dismissedFor = await AsyncStorage.getItem(VERIFY_BANNER_DISMISS_KEY);
+          if (!isCurrent()) return;
+          if (dismissedFor && dismissedFor === mahalleIdAtStart) showVerify = false;
+        } catch (e) {
+          reportSilent(e, { where: 'useMahalleScreen.verifyBanner' });
+        }
+      }
+      if (!isCurrent()) return;
+      const latest = useSessionStore.getState().session;
+      if (latest?.mahalleId === mahalleIdAtStart && latest.mahalleVerified === true) {
+        showVerify = false;
+      }
+      if (bannerDismissedRef.current === mahalleIdAtStart) showVerify = false;
+      setUnverifiedBanner(showVerify);
+
+      let online = false;
+      try {
+        online = await withTimeout(isOnline(), 4_000, 'online-timeout');
+      } catch (e) {
+        reportSilent(e, { where: 'useMahalleScreen.isOnline' });
+        online = false;
+      }
+      if (!isCurrent()) return;
+      const useServer = online && isApiConfigured();
+      const pending = await countPendingOutbox();
+      if (!isCurrent()) return;
+      const notes: string[] = [];
+
+      if (online) {
+        try {
+          await syncBlocksFromServer();
+        } catch (e) {
+          reportSilent(e, { where: 'useMahalleScreen.syncBlocks' });
+        }
+        if (!isCurrent()) return;
+        try {
+          const published = await flushPendingDrafts({
+            uid: s.uid,
+            displayName: s.displayName,
+            mahalleId: mahalleIdAtStart,
+          });
+          if (!isCurrent()) return;
+          if (published > 0) notes.push(t('mahalleHome.syncPublished', { count: published }));
+        } catch (e) {
+          reportSilent(e, { where: 'useMahalleScreen.flushDrafts' });
+        }
+        if (!isCurrent()) return;
+        try {
+          const sync = await syncMahalle(mahalleIdAtStart);
+          if (!isCurrent()) return;
+          if (sync.flushed > 0) {
+            notes.push(t('mahalleHome.syncFlushed', { count: sync.flushed }));
+          }
+        } catch (e) {
+          reportSilent(e, { where: 'useMahalleScreen.syncMahalle' });
+        }
+        if (!isCurrent()) return;
+        await refreshLocalCache(mahalleIdAtStart, isCurrent);
+        if (!isCurrent()) return;
+        if (useServer) {
+          const ok = await fetchFeedPage(mid, 0, false);
+          if (isCurrent() && ok) setServerFeed(true);
+        }
+      } else if (pending > 0) {
+        notes.push(t('mahalleHome.syncPending', { count: pending }));
+        if (isCurrent()) setServerFeed(false);
+      } else {
+        notes.push(t('mahalleHome.syncOffline'));
+        if (isCurrent()) setServerFeed(false);
+      }
+      if (!isCurrent()) return;
+      setStatusNote(notes.length ? notes.join(' · ') : null);
+    } catch (e) {
+      reportSilent(e, { where: 'useMahalleScreen.load' });
+    } finally {
+      if (isCurrent()) setInitialLoading(false);
+    }
   }, [session, fetchFeedPage, refreshFavorites, refreshLocalCache]);
 
   useFocusEffect(
@@ -209,7 +316,9 @@ export function useMahalleScreen() {
         query: filters.debouncedQuery,
       });
     }
-    if (serverFeed) return feedItems;
+    if (serverFeed && !(loadingFeed && feedItems.length === 0 && cacheItems.length > 0)) {
+      return feedItems;
+    }
     const local = filterListings(cacheItems, {
       type: filters.filter,
       query: filters.debouncedQuery,
@@ -218,6 +327,7 @@ export function useMahalleScreen() {
   }, [
     serverFeed,
     feedItems,
+    loadingFeed,
     cacheItems,
     filters.filter,
     filters.debouncedQuery,
@@ -244,15 +354,115 @@ export function useMahalleScreen() {
   }, [mahalleId, canLoadMore, loadingMore, loadingFeed, fetchFeedPage, feedItems.length]);
 
   const onRefresh = useCallback(async () => {
+    if (!mountedRef.current) return;
     setRefreshing(true);
-    await load();
-    setRefreshing(false);
+    try {
+      await load();
+    } finally {
+      if (mountedRef.current) setRefreshing(false);
+    }
   }, [load]);
 
   const dismissVerifyBanner = useCallback(async () => {
-    await AsyncStorage.setItem(VERIFY_BANNER_DISMISS_KEY, String(Date.now()));
-    setUnverifiedBanner(false);
+    const known = (useSessionStore.getState().session ?? session)?.mahalleId ?? null;
+    if (known) bannerDismissedRef.current = known;
+    if (mountedRef.current) setUnverifiedBanner(false);
+    try {
+      const mid = known ?? (await getSession()).mahalleId;
+      if (mid) {
+        bannerDismissedRef.current = mid;
+        await AsyncStorage.setItem(VERIFY_BANNER_DISMISS_KEY, mid);
+      }
+    } catch (e) {
+      reportSilent(e, { where: 'useMahalleScreen.dismissVerifyBanner' });
+    }
+  }, [session]);
+
+  const verifyWithLocation = useCallback(async () => {
+    if (verifyBusyRef.current) return;
+    verifyBusyRef.current = true;
+    const gen = ++verifyGenRef.current;
+    setVerifyingLocation(true);
+    try {
+      const s = useSessionStore.getState().session ?? session ?? (await getSession());
+      if (gen !== verifyGenRef.current) return;
+      if (!s.mahalleId) return;
+      const result = await verifySessionMahalleWithGps(s, mahalleName);
+      if (gen !== verifyGenRef.current || !mountedRef.current) return;
+      if (result.ok) {
+        await patchSession({ mahalleVerified: true });
+        if (gen !== verifyGenRef.current || !mountedRef.current) return;
+        loadGenRef.current += 1;
+        bannerDismissedRef.current = null;
+        setUnverifiedBanner(false);
+        setGpsMismatch(null);
+        void load();
+        try {
+          await AsyncStorage.removeItem(VERIFY_BANNER_DISMISS_KEY);
+        } catch {
+          /* ignore */
+        }
+        toast(t('mahalleHome.verifyOk'));
+        return;
+      }
+      if (result.reason === 'mismatch' && result.neighborhood) {
+        setGpsMismatch({
+          neighborhood: result.neighborhood,
+          placeHint: result.placeHint || result.neighborhood.name,
+        });
+        return;
+      }
+      toast(result.message || t('mahalleSec.locUnknown'));
+    } catch (e) {
+      if (gen !== verifyGenRef.current || !mountedRef.current) return;
+      reportSilent(e, { where: 'useMahalleScreen.verifyWithLocation' });
+      toast(t('mahalleSec.locTimeout'));
+    } finally {
+      if (gen === verifyGenRef.current) {
+        verifyBusyRef.current = false;
+        if (mountedRef.current) setVerifyingLocation(false);
+      }
+    }
+  }, [session, patchSession, toast, mahalleName, load]);
+
+  const dismissGpsMismatch = useCallback(() => {
+    if (verifyBusyRef.current) return;
+    setGpsMismatch(null);
   }, []);
+
+  const acceptGpsMismatch = useCallback(async () => {
+    if (!gpsMismatch || verifyBusyRef.current) return;
+    verifyBusyRef.current = true;
+    const gen = ++verifyGenRef.current;
+    setVerifyingLocation(true);
+    try {
+      const n = gpsMismatch.neighborhood;
+      await patchSession(verifiedSessionPatch(n));
+      if (gen !== verifyGenRef.current || !mountedRef.current) return;
+      loadGenRef.current += 1;
+      bannerDismissedRef.current = null;
+      setMahalleId(n.id);
+      setMahalleName(n.name);
+      setUnverifiedBanner(false);
+      setGpsMismatch(null);
+      try {
+        await AsyncStorage.removeItem(VERIFY_BANNER_DISMISS_KEY);
+      } catch {
+        /* ignore */
+      }
+      toast(t('mahalleHome.verifyOk'));
+      await load();
+    } catch (e) {
+      if (gen !== verifyGenRef.current || !mountedRef.current) return;
+      reportSilent(e, { where: 'useMahalleScreen.acceptGpsMismatch' });
+      toast(t('mahalleSec.locTimeout'));
+    } finally {
+      if (gen === verifyGenRef.current) {
+        verifyBusyRef.current = false;
+        if (mountedRef.current) setVerifyingLocation(false);
+      }
+    }
+  }, [gpsMismatch, patchSession, toast, load]);
 
   const onToggleFavorite = useCallback(
     async (id: string) => {
@@ -270,6 +480,11 @@ export function useMahalleScreen() {
     statusNote,
     unverifiedBanner,
     dismissVerifyBanner,
+    verifyWithLocation,
+    verifyingLocation,
+    gpsMismatch,
+    dismissGpsMismatch,
+    acceptGpsMismatch,
     visible,
     counts,
     favoriteIds,

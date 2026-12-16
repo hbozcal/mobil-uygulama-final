@@ -1,6 +1,7 @@
 import * as Network from 'expo-network';
 import { AppState, type AppStateStatus } from 'react-native';
 import { getDb } from '../lib/db';
+import { ApiError } from '../lib/errors';
 import { mergeSnapshots } from '../lib/merge';
 import { makeIdempotencyKey } from '../lib/outboxIdempotency';
 import {
@@ -9,6 +10,7 @@ import {
   resetPollBackoff,
 } from '../lib/pollBackoff';
 import { reportSilent } from '../lib/reportError';
+import { withTimeout } from '../lib/withTimeout';
 import { canTransition, mergeStatus, normalizeStatus } from '../lib/status';
 import { getSyncBackendKind } from '../lib/syncConfig';
 import {
@@ -17,6 +19,9 @@ import {
   pushMahalleSnapshot,
   subscribeMahalleSnapshot,
 } from '../lib/syncStore';
+import * as listingsApi from '../services/listingsApi';
+import * as responsesApi from '../services/responsesApi';
+import { getApiBaseUrl } from '../services/apiConfig';
 import type { Listing, ListingResponse, ListingStatus, MahalleSnapshot, OutboxOp } from '../types';
 import {
   deleteListingRow,
@@ -31,9 +36,34 @@ function newId(prefix: string) {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
+const ONLINE_PROBE_MS = 4_000;
+
+/** Ağ yoklaması asılı kalırsa çevrimdışı say — feed ve yayın bekletilmesin. */
 export async function isOnline(): Promise<boolean> {
-  const net = await Network.getNetworkStateAsync();
-  return !!net.isConnected && net.isInternetReachable !== false;
+  try {
+    const net = await withTimeout(
+      Network.getNetworkStateAsync(),
+      ONLINE_PROBE_MS,
+      'online-timeout',
+    );
+    // null reachable → bilinmiyor; bağlantı varsa online kabul (önceki davranış)
+    return !!net.isConnected && net.isInternetReachable !== false;
+  } catch (e) {
+    reportSilent(e, { where: 'syncRepo.isOnline' });
+    return false;
+  }
+}
+
+/** sync / flush / realtime yazıları birbirinin üstüne yazmasın. */
+let writeChain: Promise<void> = Promise.resolve();
+
+function withWriteLock<T>(fn: () => Promise<T>): Promise<T> {
+  const run = writeChain.then(fn, fn);
+  writeChain = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
 }
 
 export async function enqueueOutbox(
@@ -43,19 +73,56 @@ export async function enqueueOutbox(
   const db = await getDb();
   const idempotencyKey = makeIdempotencyKey(op, payload);
 
-  const existing = await db.getFirstAsync<{ id: string }>(
-    `SELECT id FROM outbox WHERE idempotencyKey = ? AND synced = 0 LIMIT 1`,
+  const existing = await db.getFirstAsync<{
+    id: string;
+    payloadJson: string;
+    createdAt: number;
+    attempts: number;
+  }>(
+    `SELECT id, payloadJson, createdAt, attempts FROM outbox WHERE idempotencyKey = ? AND synced = 0 LIMIT 1`,
     [idempotencyKey],
   );
   if (existing) {
+    // set_status: aynı listing için daha yüksek durumu koru (coalesce kaybı olmasın)
+    if (op === 'set_status') {
+      try {
+        const prev = JSON.parse(existing.payloadJson) as {
+          listingId: string;
+          status: ListingStatus;
+        };
+        const next = payload as { listingId: string; status: ListingStatus };
+        const merged = mergeStatus(
+          normalizeStatus(prev.status),
+          normalizeStatus(next.status),
+        );
+        if (merged !== normalizeStatus(prev.status)) {
+          const upgraded = { listingId: next.listingId, status: merged };
+          await db.runAsync(`UPDATE outbox SET payloadJson = ? WHERE id = ?`, [
+            JSON.stringify(upgraded),
+            existing.id,
+          ]);
+          return {
+            id: existing.id,
+            op,
+            payloadJson: JSON.stringify(upgraded),
+            createdAt: existing.createdAt,
+            synced: 0,
+            idempotencyKey,
+            attempts: existing.attempts ?? 0,
+          };
+        }
+      } catch (e) {
+        reportSilent(e, { where: 'syncRepo.enqueueOutbox.set_status.upgrade' });
+      }
+    }
     return {
       id: existing.id,
       op,
-      payloadJson: JSON.stringify(payload),
-      createdAt: Date.now(),
+      payloadJson: existing.payloadJson,
+      createdAt: existing.createdAt,
       synced: 0,
       idempotencyKey,
-      attempts: 0,
+      attempts: existing.attempts ?? 0,
     };
   }
 
@@ -96,11 +163,29 @@ async function markOutboxSynced(id: string) {
   await db.runAsync(`UPDATE outbox SET synced = 1 WHERE id = ?`, [id]);
 }
 
+export async function markOutboxSyncedByKey(idempotencyKey: string) {
+  const db = await getDb();
+  await db.runAsync(
+    `UPDATE outbox SET synced = 1 WHERE idempotencyKey = ? AND synced = 0`,
+    [idempotencyKey],
+  );
+}
+
 async function bumpOutboxAttempts(id: string) {
   const db = await getDb();
   await db.runAsync(
     `UPDATE outbox SET attempts = COALESCE(attempts, 0) + 1 WHERE id = ?`,
     [id],
+  );
+}
+
+const OUTBOX_MAX_ATTEMPTS = 12;
+
+function isPermanentOutboxError(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e);
+  return (
+    /\b(400|401|403|404)\b/.test(msg) ||
+    /engellendi|bulunamad|geçersiz|NOT_FOUND|FORBIDDEN|UNAUTHORIZED/i.test(msg)
   );
 }
 
@@ -142,10 +227,19 @@ export async function syncMahalle(mahalleId: string): Promise<{
   flushed: number;
   backend: string;
 }> {
+  return withWriteLock(() => syncMahalleUnlocked(mahalleId));
+}
+
+async function syncMahalleUnlocked(mahalleId: string): Promise<{
+  listings: number;
+  responses: number;
+  flushed: number;
+  backend: string;
+}> {
   const online = await isOnline();
   let flushed = 0;
   if (online) {
-    flushed = await flushOutbox();
+    flushed = await flushOutboxUnlocked();
   }
 
   const local = await buildLocalSnapshot(mahalleId);
@@ -192,23 +286,89 @@ export async function syncMahalle(mahalleId: string): Promise<{
 }
 
 export async function flushOutbox(): Promise<number> {
+  return withWriteLock(() => flushOutboxUnlocked());
+}
+
+async function flushOutboxUnlocked(): Promise<number> {
   const pending = await listPendingOutbox();
   let n = 0;
   for (const row of pending) {
     try {
       const payload = JSON.parse(row.payloadJson);
       if (row.op === 'upsert_listing') {
-        await upsertListing(payload as Listing);
+        const listing = payload as Listing;
+        await upsertListing(listing);
+        if (getApiBaseUrl()) {
+          try {
+            let exists = false;
+            try {
+              await listingsApi.getById(listing.id);
+              exists = true;
+            } catch (lookupErr) {
+              const missing =
+                lookupErr instanceof ApiError &&
+                (lookupErr.code === 'NOT_FOUND' || lookupErr.status === 404);
+              if (!missing) throw lookupErr;
+              exists = false;
+            }
+            if (!exists) {
+              await listingsApi.create(listing.mahalleId, {
+                id: listing.id,
+                type: listing.type,
+                title: listing.title,
+                description: listing.description,
+                authorId: listing.authorId,
+                authorName: listing.authorName,
+                imageUri: listing.imageUri,
+                createdAt: listing.createdAt,
+                updatedAt: listing.updatedAt,
+                h3Index: listing.h3Index,
+                visibilityRadiusMeters: listing.visibilityRadiusMeters,
+              });
+            }
+          } catch (e) {
+            reportSilent(e, { where: 'syncRepo.flushOutbox.upsert_listing.api' });
+            throw e;
+          }
+        }
       } else if (row.op === 'upsert_response') {
-        const listing = payload as ListingResponse;
-        await upsertResponse(listing);
-        await applyStatusBump(listing.listingId, 'responded');
+        const response = payload as ListingResponse;
+        await upsertResponse(response);
+        await applyStatusBump(response.listingId, 'responded');
+        if (getApiBaseUrl()) {
+          try {
+            await responsesApi.create(response.listingId, {
+              id: response.id,
+              fromUserId: response.fromUserId,
+              fromUserName: response.fromUserName,
+              message: response.message,
+              kind: response.kind,
+              createdAt: response.createdAt,
+              updatedAt: response.updatedAt,
+            });
+          } catch (e) {
+            reportSilent(e, { where: 'syncRepo.flushOutbox.upsert_response.api' });
+            throw e;
+          }
+        }
       } else if (row.op === 'set_status') {
         const { listingId, status } = payload as {
           listingId: string;
           status: ListingStatus;
         };
         await applyStatusBump(listingId, status);
+        if (getApiBaseUrl()) {
+          try {
+            const local = await getListingRow(listingId);
+            await listingsApi.patchStatus(listingId, {
+              status,
+              actorId: local?.authorId || 'unknown',
+            });
+          } catch (e) {
+            reportSilent(e, { where: 'syncRepo.flushOutbox.set_status.api' });
+            throw e;
+          }
+        }
       } else if (row.op === 'patch_listing') {
         const patch = payload as {
           listingId: string;
@@ -226,22 +386,82 @@ export async function flushOutbox(): Promise<number> {
             updatedAt: Date.now(),
           });
         }
+        if (getApiBaseUrl()) {
+          try {
+            await listingsApi.patchFields(patch.listingId, {
+              title: patch.title,
+              description: patch.description,
+              imageUri: patch.imageUri,
+            });
+          } catch (e) {
+            reportSilent(e, { where: 'syncRepo.flushOutbox.patch_listing.api' });
+            throw e;
+          }
+        }
       } else if (row.op === 'delete_listing') {
         const { listingId } = payload as { listingId: string };
         await deleteListingRow(listingId);
+        if (getApiBaseUrl()) {
+          try {
+            await listingsApi.remove(listingId);
+          } catch (e) {
+            reportSilent(e, { where: 'syncRepo.flushOutbox.delete_listing.api' });
+            throw e;
+          }
+        }
       } else if (row.op === 'accept_response') {
         const data = payload as {
+          listingId: string;
+          responseId: string;
           response: ListingResponse;
           listing: Listing;
         };
         await upsertListing(data.listing);
         await upsertResponse(data.response);
+        if (getApiBaseUrl()) {
+          try {
+            await responsesApi.accept(data.listingId, data.responseId);
+          } catch (acceptErr) {
+            // Yanıt sunucuda yoksa önce oluştur, sonra kabulü dene
+            try {
+              await responsesApi.create(data.listingId, {
+                id: data.response.id,
+                fromUserId: data.response.fromUserId,
+                fromUserName: data.response.fromUserName,
+                message: data.response.message,
+                kind: data.response.kind === 'accept' ? 'reply' : data.response.kind,
+                createdAt: data.response.createdAt,
+                updatedAt: data.response.updatedAt,
+              });
+              await responsesApi.accept(data.listingId, data.responseId);
+            } catch (e) {
+              reportSilent(e, {
+                where: 'syncRepo.flushOutbox.accept_response.api',
+                extra: { first: String(acceptErr) },
+              });
+              throw e;
+            }
+          }
+        }
       }
       await markOutboxSynced(row.id);
       n += 1;
     } catch (e) {
       await bumpOutboxAttempts(row.id);
-      reportSilent(e, { where: 'syncRepo.flushOutbox', extra: { op: row.op, id: row.id } });
+      const attempts = (row.attempts ?? 0) + 1;
+      const permanent = isPermanentOutboxError(e);
+      if (permanent || attempts >= OUTBOX_MAX_ATTEMPTS) {
+        await markOutboxSynced(row.id);
+        reportSilent(e, {
+          where: 'syncRepo.flushOutbox.deadLetter',
+          extra: { op: row.op, id: row.id, attempts, permanent },
+        });
+      } else {
+        reportSilent(e, {
+          where: 'syncRepo.flushOutbox',
+          extra: { op: row.op, id: row.id, attempts },
+        });
+      }
     }
   }
   return n;
@@ -249,7 +469,7 @@ export async function flushOutbox(): Promise<number> {
 
 async function applyStatusBump(listingId: string, to: ListingStatus) {
   const row = await getListingRow(listingId);
-  if (!row) return;
+  if (!row || String(row.status) === 'withdrawn') return;
   const current = normalizeStatus(row.status);
   const next = mergeStatus(current, normalizeStatus(to));
   if (next === current && !canTransition(current, to)) {
@@ -278,9 +498,13 @@ export function startMahalleRealtime(
 
   const applyRemote = async (snap: MahalleSnapshot) => {
     if (stopped) return;
-    const local = await buildLocalSnapshot(mahalleId);
-    const merged = mergeSnapshots(local, snap);
-    await applySnapshotToLocal(merged);
+    await withWriteLock(async () => {
+      if (stopped) return;
+      const local = await buildLocalSnapshot(mahalleId);
+      const merged = mergeSnapshots(local, snap);
+      await applySnapshotToLocal(merged);
+    });
+    if (stopped) return;
     backoff = resetPollBackoff(backoff);
     onChange();
   };
@@ -311,8 +535,10 @@ export function startMahalleRealtime(
     }, backoff.intervalMs);
   };
 
+  let ticking = false;
   const tick = async () => {
-    if (stopped || !appActive) return;
+    if (stopped || !appActive || ticking) return;
+    ticking = true;
     try {
       if (await isOnline()) {
         const before = await buildLocalSnapshot(mahalleId);
@@ -335,6 +561,7 @@ export function startMahalleRealtime(
       reportSilent(e, { where: 'syncRepo.realtime.poll' });
       backoff = nextPollBackoff(backoff);
     } finally {
+      ticking = false;
       schedule();
     }
   };

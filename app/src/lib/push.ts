@@ -1,45 +1,85 @@
 import Constants from 'expo-constants';
-import * as Device from 'expo-device';
-import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { isOnline } from '../repository/syncRepo';
 import { getApiBaseUrl } from '../services/apiConfig';
 import { deletePushToken, putPushToken } from '../services/sessionApi';
 import { reportSilent } from './reportError';
 import { ensureSessionToken, getSession, updateSession } from './session';
+import { withTimeout } from './withTimeout';
 
-/** Uygulama ön plandayken banner göstermeyi bırak (iskelet). */
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: false,
-    shouldSetBadge: false,
-  }),
-});
+type NotificationsModule = typeof import('expo-notifications');
+
+let notificationHandlerReady = false;
+
+function ensureNotificationHandler(Notifications: NotificationsModule) {
+  if (notificationHandlerReady || Platform.OS === 'web') return;
+  notificationHandlerReady = true;
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: false,
+      shouldSetBadge: false,
+    }),
+  });
+}
+
+/** Web paketinde expo-notifications / expo-device yüklenmesin. */
+async function nativeNotifications(): Promise<NotificationsModule | null> {
+  if (Platform.OS === 'web') return null;
+  return import('expo-notifications');
+}
+
+async function nativeIsDevice(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  const Device = await import('expo-device');
+  return !!Device.isDevice;
+}
 
 export async function isPushEnabledLocally(): Promise<boolean> {
   const s = await getSession();
   return s.pushEnabled === true;
 }
 
-export async function registerPushNotifications(): Promise<{
+export async function registerPushNotifications(opts?: {
+  /** false: izin penceresi açma (bootstrap / yanıt sonrası). */
+  requestPermission?: boolean;
+}): Promise<{
   enabled: boolean;
   stub: boolean;
 }> {
+  const requestPermission = opts?.requestPermission !== false;
   let stub = false;
   try {
-    if (!Device.isDevice) {
+    if (Platform.OS === 'web') {
       stub = true;
-      await updateSession({ pushEnabled: true });
+      if (requestPermission) await updateSession({ pushEnabled: false });
+      return { enabled: false, stub };
+    }
+    const Notifications = await nativeNotifications();
+    if (!Notifications) return { enabled: false, stub: true };
+    ensureNotificationHandler(Notifications);
+    const device = await nativeIsDevice();
+    if (!device) {
+      stub = true;
+      if (requestPermission) await updateSession({ pushEnabled: true });
       return { enabled: true, stub };
     }
 
-    const { status: existing } = await Notifications.getPermissionsAsync();
-    let finalStatus = existing;
-    if (existing !== 'granted') {
-      const { status } = await Notifications.requestPermissionsAsync();
-      finalStatus = status;
+    const existing = await withTimeout(
+      Notifications.getPermissionsAsync(),
+      8_000,
+      'push-permission-timeout',
+    );
+    let finalStatus = existing.status;
+    if (existing.status !== 'granted') {
+      if (!requestPermission) return { enabled: false, stub: true };
+      const asked = await withTimeout(
+        Notifications.requestPermissionsAsync(),
+        45_000,
+        'push-permission-timeout',
+      );
+      finalStatus = asked.status;
     }
     if (finalStatus !== 'granted') {
       await updateSession({ pushEnabled: false });
@@ -47,8 +87,10 @@ export async function registerPushNotifications(): Promise<{
     }
 
     const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
-    const tokenResult = await Notifications.getExpoPushTokenAsync(
-      projectId ? { projectId } : undefined,
+    const tokenResult = await withTimeout(
+      Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined),
+      12_000,
+      'push-token-timeout',
     );
     const token = tokenResult.data;
     const platform = Platform.OS === 'ios' ? 'ios' : 'android';
@@ -68,9 +110,9 @@ export async function registerPushNotifications(): Promise<{
     await updateSession({ pushEnabled: true });
     return { enabled: true, stub };
   } catch (e) {
+    // Zaman aşımı / ağ: kullanıcı açtıysa kapatma; sonraki soft sync dener.
     reportSilent(e, { where: 'push.registerPushNotifications' });
-    await updateSession({ pushEnabled: true });
-    return { enabled: true, stub: true };
+    return { enabled: false, stub: true };
   }
 }
 
@@ -86,12 +128,13 @@ export async function unregisterPushNotifications(): Promise<void> {
   await updateSession({ pushEnabled: false });
 }
 
-/** Bootstrap: izin istemeden, kullanıcı açmışsa token göndermeyi dene. */
+/** Bootstrap / yanıt sonrası: izin penceresi açmadan, kullanıcı açmışsa token gönder. */
 export async function softSyncPushToken(): Promise<void> {
+  if (Platform.OS === 'web') return;
   const s = await getSession();
   if (!s.pushEnabled) return;
   try {
-    await registerPushNotifications();
+    await registerPushNotifications({ requestPermission: false });
   } catch (e) {
     reportSilent(e, { where: 'push.softSyncPushToken' });
   }

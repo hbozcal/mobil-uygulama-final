@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, Redirect, router } from 'expo-router';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, PrimaryButton, Surface } from '../src/components/ui';
 import { useAppBootstrap } from '../src/hooks/useAppBootstrap';
@@ -59,11 +59,13 @@ export default function SplashGate() {
   }
 
   return (
-    <View
-      style={[
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.canvas }}
+      contentContainerStyle={[
         styles.screen,
         { paddingTop: insets.top + spacing.xxl, paddingBottom: insets.bottom + spacing.lg },
       ]}
+      keyboardShouldPersistTaps="handled"
     >
       <View style={styles.hero}>
         <View
@@ -85,7 +87,7 @@ export default function SplashGate() {
         {FEATURE_KEYS.map((f) => (
           <Surface key={f.titleKey} style={styles.featureCard}>
             <Ionicons name={f.icon} size={20} color={colors.offer} />
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <AppText variant="bodyStrong" style={{ fontSize: 13 }}>
                 {t(f.titleKey)}
               </AppText>
@@ -107,13 +109,13 @@ export default function SplashGate() {
           {t('welcome.shareHint')}
         </AppText>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
-    flex: 1,
+    flexGrow: 1,
     backgroundColor: colors.canvas,
     paddingHorizontal: spacing.lg,
     justifyContent: 'space-between',

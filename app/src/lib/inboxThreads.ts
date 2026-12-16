@@ -29,7 +29,8 @@ export async function listInboxThreads(
     loadLastSeenMap(),
   ]);
 
-  return buildInboxThreads(uid, listings, responses, lastSeen);
+  const visible = listings.filter((l) => String(l.status) !== 'withdrawn');
+  return buildInboxThreads(uid, visible, responses, lastSeen);
 }
 
 /** Sahibin açık/yanıtlanmış ilanları için okunmamış yanıt sayıları. */

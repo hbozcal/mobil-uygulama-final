@@ -60,7 +60,7 @@ export default function TabsLayout() {
 
   if (error) {
     return (
-      <View style={styles.gate} accessibilityRole="alert">
+      <View style={[styles.gate, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingHorizontal: 24 }]} accessibilityRole="alert">
         <Text style={{ color: colors.danger, fontFamily: 'Inter_600SemiBold' }}>{error}</Text>
       </View>
     );
@@ -68,7 +68,7 @@ export default function TabsLayout() {
 
   if (!ready || !session) {
     return (
-      <View style={styles.gate} accessibilityLabel={t('common.loading')}>
+      <View style={[styles.gate, { paddingTop: insets.top, paddingBottom: insets.bottom }]} accessibilityLabel={t('common.loading')}>
         <ActivityIndicator color={colors.ink} />
       </View>
     );

@@ -24,7 +24,13 @@ import {
   uploadMedia,
 } from '../services/mediaApi';
 import * as responsesApi from '../services/responsesApi';
-import { enqueueOutbox, isOnline, syncMahalle } from './syncRepo';
+import { makeIdempotencyKey } from '../lib/outboxIdempotency';
+import {
+  enqueueOutbox,
+  isOnline,
+  markOutboxSyncedByKey,
+  syncMahalle,
+} from './syncRepo';
 
 function newId(prefix: string) {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -124,7 +130,9 @@ export async function searchMahalleListings(
 export { FEED_PAGE_SIZE };
 
 export async function getListingById(id: string): Promise<Listing | null> {
-  return getListingRow(id);
+  const row = await getListingRow(id);
+  if (!row || String(row.status) === 'withdrawn') return null;
+  return row;
 }
 
 export function filterListings(
@@ -149,7 +157,7 @@ export async function listByAuthor(authorId: string): Promise<Listing[]> {
     `SELECT * FROM listings WHERE authorId = ? ORDER BY createdAt DESC`,
     [authorId],
   );
-  return rows.map(mapListing);
+  return rows.map(mapListing).filter((l) => String(l.status) !== 'withdrawn');
 }
 
 export async function listResponses(listingId: string): Promise<ListingResponse[]> {
@@ -275,8 +283,15 @@ export async function respondToListing(input: {
   if (listing.authorId === input.from.id) {
     throw new Error('Kendi ilanına yanıt veremezsin.');
   }
-  if (normalizeStatus(listing.status) === 'completed') {
-    throw new Error('Tamamlanmış ilana yanıt verilemez.');
+  if (
+    normalizeStatus(listing.status) === 'completed' ||
+    String(listing.status) === 'withdrawn'
+  ) {
+    throw new Error(
+      String(listing.status) === 'withdrawn'
+        ? 'Geri çekilmiş ilana yanıt verilemez.'
+        : 'Tamamlanmış ilana yanıt verilemez.',
+    );
   }
 
   const now = Date.now();
@@ -304,6 +319,7 @@ export async function respondToListing(input: {
   await enqueueOutbox('set_status', { listingId: listing.id, status: nextStatus });
 
   const online = await isOnline();
+  let remoteOk = false;
   if (online) {
     try {
       await responsesApi.create(listing.id, {
@@ -315,13 +331,25 @@ export async function respondToListing(input: {
         createdAt: response.createdAt,
         updatedAt: response.updatedAt,
       });
+      remoteOk = true;
+      await markOutboxSyncedByKey(makeIdempotencyKey('upsert_response', response));
+      await markOutboxSyncedByKey(
+        makeIdempotencyKey('set_status', {
+          listingId: listing.id,
+          status: nextStatus,
+        }),
+      );
     } catch (e) {
       reportSilent(e, { where: 'listingsRepo.update.remote' });
     }
-    await syncMahalle(listing.mahalleId);
+    try {
+      await syncMahalle(listing.mahalleId);
+    } catch (e) {
+      reportSilent(e, { where: 'listingsRepo.respond.sync' });
+    }
   }
 
-  return { listing: bumped, response, queued: !online };
+  return { listing: bumped, response, queued: !online || !remoteOk };
 }
 
 export async function updateListingFields(input: {
@@ -412,7 +440,7 @@ export async function acceptResponseByOwner(input: {
   listingId: string;
   responseId: string;
   ownerId: string;
-}): Promise<{ listing: Listing; response: ListingResponse }> {
+}): Promise<{ listing: Listing; response: ListingResponse; queued?: boolean }> {
   const listing = await getListingRow(input.listingId);
   if (!listing) throw new Error('İlan bulunamadı.');
   if (listing.authorId !== input.ownerId) {
@@ -422,22 +450,70 @@ export async function acceptResponseByOwner(input: {
     throw new Error('Tamamlanmış ilana yanıt kabul edilemez.');
   }
 
+  const responses = await listResponses(input.listingId);
+  const existing = responses.find((r) => r.id === input.responseId);
+  if (!existing) throw new Error('Yanıt bulunamadı.');
+
   const online = await isOnline();
+  const now = Date.now();
+
   if (!online) {
-    throw new Error('Yanıt kabulü için internet bağlantısı gerekir.');
+    const updatedResponse: ListingResponse = {
+      ...existing,
+      kind: 'accept',
+      updatedAt: now,
+    };
+    const nextStatus = mergeStatus(listing.status, 'responded');
+    const updatedListing: Listing = {
+      ...listing,
+      status: nextStatus,
+      updatedAt: now,
+    };
+    await upsertResponse(updatedResponse);
+    await upsertListing(updatedListing);
+    await enqueueOutbox('accept_response', {
+      listingId: input.listingId,
+      responseId: input.responseId,
+      response: updatedResponse,
+      listing: updatedListing,
+    });
+    return { listing: updatedListing, response: updatedResponse, queued: true };
   }
 
-  const result = await responsesApi.accept(input.listingId, input.responseId);
-  await upsertListing(result.listing);
-  await upsertResponse(result.response);
-  await enqueueOutbox('accept_response', {
-    listingId: input.listingId,
-    responseId: input.responseId,
-    response: result.response,
-    listing: result.listing,
-  });
-  await syncMahalle(listing.mahalleId);
-  return result;
+  try {
+    const result = await responsesApi.accept(input.listingId, input.responseId);
+    await upsertListing(result.listing);
+    await upsertResponse(result.response);
+    // Uzak başarı → outbox’a yazma (çift flush / gereksiz retry yok)
+    try {
+      await syncMahalle(listing.mahalleId);
+    } catch (syncErr) {
+      reportSilent(syncErr, { where: 'listingsRepo.accept.sync' });
+    }
+    return { ...result, queued: false };
+  } catch (e) {
+    reportSilent(e, { where: 'listingsRepo.accept.remote' });
+    const updatedResponse: ListingResponse = {
+      ...existing,
+      kind: 'accept',
+      updatedAt: now,
+    };
+    const nextStatus = mergeStatus(listing.status, 'responded');
+    const updatedListing: Listing = {
+      ...listing,
+      status: nextStatus,
+      updatedAt: now,
+    };
+    await upsertResponse(updatedResponse);
+    await upsertListing(updatedListing);
+    await enqueueOutbox('accept_response', {
+      listingId: input.listingId,
+      responseId: input.responseId,
+      response: updatedResponse,
+      listing: updatedListing,
+    });
+    return { listing: updatedListing, response: updatedResponse, queued: true };
+  }
 }
 
 export async function completeListing(

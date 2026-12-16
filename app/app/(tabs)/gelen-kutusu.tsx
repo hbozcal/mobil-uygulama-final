@@ -6,6 +6,7 @@ import { AppText } from '../../src/components/ui';
 import { t } from '../../src/i18n';
 import { listInboxThreads, type InboxThread } from '../../src/lib/inboxThreads';
 import { formatRelativeTimeTr } from '../../src/lib/relativeTime';
+import { reportSilent } from '../../src/lib/reportError';
 import { getSession } from '../../src/lib/session';
 import { colors, elevation, radii, spacing } from '../../src/theme';
 
@@ -22,6 +23,9 @@ export default function GelenKutusuScreen() {
         return;
       }
       setThreads(await listInboxThreads(s.uid, s.mahalleId));
+    } catch (e) {
+      reportSilent(e, { where: 'gelen-kutusu.load' });
+      setThreads([]);
     } finally {
       setLoading(false);
     }
@@ -36,9 +40,10 @@ export default function GelenKutusuScreen() {
   return (
     <View style={styles.wrap}>
       <FlatList
+        style={styles.list}
         data={threads}
         keyExtractor={(i) => i.listingId}
-        contentContainerStyle={{ padding: spacing.md, paddingBottom: 40 }}
+        contentContainerStyle={{ padding: spacing.md, paddingBottom: 40, flexGrow: 1 }}
         initialNumToRender={8}
         maxToRenderPerBatch={10}
         windowSize={7}
@@ -103,6 +108,7 @@ export default function GelenKutusuScreen() {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: colors.canvas },
+  list: { flex: 1, minHeight: 0 },
   emptyBox: { alignItems: 'center', marginTop: 48, gap: 12, paddingHorizontal: 24 },
   empty: { textAlign: 'center', lineHeight: 22 },
   row: {

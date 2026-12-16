@@ -1,5 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   type ReportReasonKey,
   reportReasonKeys,
@@ -7,6 +17,7 @@ import {
   t,
 } from '../../i18n';
 import type { ListingConfirm, ReportTarget } from '../../hooks/useListingDetail';
+import { useFormKeyboard } from '../../lib/useFormKeyboard';
 import { colors, radii, spacing } from '../../theme';
 import type { Listing } from '../../types';
 import type { ReportTargetType } from '../../services/reportsApi';
@@ -57,6 +68,16 @@ export function DetailModals({
   onSubmitReport,
 }: DetailModalsProps) {
   const isOwner = listing.authorId === uid;
+  const insets = useSafeAreaInsets();
+  const kb = useFormKeyboard({ header: false });
+  const { width, height } = useWindowDimensions();
+  const narrow = width < 360;
+  const sheetMax = Math.max(220, height - insets.top - insets.bottom - spacing.lg * 2);
+  const sheetPad = {
+    paddingTop: insets.top + spacing.md,
+    paddingBottom: insets.bottom + spacing.md + kb.androidInset,
+    paddingHorizontal: spacing.lg,
+  };
 
   const confirmVisible = confirm !== null;
   let confirmTitle = '';
@@ -89,8 +110,14 @@ export function DetailModals({
         onRequestClose={() => onMoreOpenChange(false)}
         accessibilityViewIsModal
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => onMoreOpenChange(false)}>
-          <View style={styles.modalCard}>
+        <KeyboardAvoidingView style={styles.modalFlex} behavior={kb.behavior}>
+        <Pressable style={[styles.modalBackdrop, sheetPad]} onPress={() => onMoreOpenChange(false)}>
+          <ScrollView
+            style={[styles.sheet, { maxHeight: sheetMax }]}
+            contentContainerStyle={styles.modalCard}
+            bounces={false}
+            keyboardShouldPersistTaps="handled"
+          >
             <AppText variant="headline" style={{ marginBottom: spacing.sm }}>
               {t('listingDetail.moreTitle')}
             </AppText>
@@ -104,7 +131,7 @@ export function DetailModals({
               accessibilityLabel={t('listingDetail.share')}
             >
               <Ionicons name="share-outline" size={20} color={colors.ink} />
-              <AppText variant="bodyStrong" style={{ marginLeft: 10 }} numberOfLines={1}>
+              <AppText variant="bodyStrong" style={styles.menuLabel} numberOfLines={2}>
                 {t('listingDetail.share')}
               </AppText>
             </Pressable>
@@ -115,7 +142,7 @@ export function DetailModals({
               accessibilityLabel={t('listingDetail.report')}
             >
               <Ionicons name="flag-outline" size={20} color={colors.ink} />
-              <AppText variant="bodyStrong" style={{ marginLeft: 10 }} numberOfLines={1}>
+              <AppText variant="bodyStrong" style={styles.menuLabel} numberOfLines={2}>
                 {t('listingDetail.report')}
               </AppText>
             </Pressable>
@@ -132,8 +159,8 @@ export function DetailModals({
                 <Ionicons name="ban-outline" size={20} color={colors.danger} />
                 <AppText
                   variant="bodyStrong"
-                  style={{ marginLeft: 10, color: colors.danger }}
-                  numberOfLines={1}
+                  style={[styles.menuLabel, { color: colors.danger }]}
+                  numberOfLines={2}
                 >
                   {t('listingDetail.block')}
                 </AppText>
@@ -142,8 +169,9 @@ export function DetailModals({
             <View style={{ marginTop: spacing.sm }}>
               <SecondaryButton label={t('listingDetail.close')} onPress={() => onMoreOpenChange(false)} />
             </View>
-          </View>
+          </ScrollView>
         </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       <Modal
@@ -153,8 +181,14 @@ export function DetailModals({
         onRequestClose={() => onReportOpenChange(false)}
         accessibilityViewIsModal
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+        <KeyboardAvoidingView style={styles.modalFlex} behavior={kb.behavior}>
+        <View style={[styles.modalBackdrop, sheetPad]}>
+          <ScrollView
+            style={[styles.sheet, { maxHeight: sheetMax }]}
+            contentContainerStyle={styles.modalCard}
+            bounces={false}
+            keyboardShouldPersistTaps="handled"
+          >
             <AppText variant="headline" style={{ marginBottom: 6 }}>
               {t('listingDetail.reportModalTitle')}
             </AppText>
@@ -175,7 +209,7 @@ export function DetailModals({
                   >
                     <AppText
                       variant="caption"
-                      numberOfLines={1}
+                      numberOfLines={2}
                       style={{
                         fontFamily: 'Inter_600SemiBold',
                         color: reportReasonKey === key ? colors.white : colors.ink,
@@ -200,14 +234,14 @@ export function DetailModals({
               multiline
               accessibilityLabel={t('listingDetail.reportInputA11y')}
             />
-            <View style={styles.row}>
-              <View style={{ flex: 1 }}>
+            <View style={[styles.row, narrow && styles.rowStack]}>
+              <View style={narrow ? styles.actionStack : styles.action}>
                 <SecondaryButton
                   label={t('listingDetail.cancel')}
                   onPress={() => onReportOpenChange(false)}
                 />
               </View>
-              <View style={{ flex: 1 }}>
+              <View style={narrow ? styles.actionStack : styles.action}>
                 <PrimaryButton
                   label={busy ? t('listingDetail.busy') : t('listingDetail.submit')}
                   onPress={onSubmitReport}
@@ -215,8 +249,9 @@ export function DetailModals({
                 />
               </View>
             </View>
-          </View>
+          </ScrollView>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <ConfirmModal
@@ -234,13 +269,17 @@ export function DetailModals({
 }
 
 const styles = StyleSheet.create({
+  modalFlex: { flex: 1 },
+  sheet: { maxHeight: '100%', width: '100%', maxWidth: 420, alignSelf: 'center' },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.35)',
     justifyContent: 'center',
-    padding: spacing.lg,
   },
   modalCard: {
+    width: '100%',
+    maxWidth: 420,
+    alignSelf: 'center',
     backgroundColor: colors.white,
     borderRadius: radii.lg,
     padding: spacing.lg,
@@ -253,6 +292,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingVertical: 4,
   },
+  menuLabel: { flex: 1, minWidth: 0, marginLeft: 10 },
   reasonWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -260,6 +300,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   reasonChip: {
+    maxWidth: '100%',
     minHeight: 48,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -287,4 +328,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   row: { flexDirection: 'row', gap: 10 },
+  rowStack: { flexDirection: 'column' },
+  action: { flex: 1, minWidth: 0 },
+  actionStack: { minWidth: 0 },
 });

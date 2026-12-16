@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Network from 'expo-network';
 import { type Href, router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { ListingCard } from '../../src/components/ListingCard';
 import { ConfirmModal } from '../../src/components/ui/ConfirmModal';
@@ -18,7 +18,10 @@ import {
   registerPushNotifications,
   unregisterPushNotifications,
 } from '../../src/lib/push';
+import { reportSilent } from '../../src/lib/reportError';
 import { getSession, nextOnboardingHref } from '../../src/lib/session';
+import { verifySessionMahalleWithGps } from '../../src/lib/verifyMahalleSession';
+import { withTimeout } from '../../src/lib/withTimeout';
 import { APP_LOCALES, useUiLocale, type AppLocale } from '../../src/store/localeStore';
 import { useSessionStore } from '../../src/store/sessionStore';
 import { useUiToastStore } from '../../src/store/uiToastStore';
@@ -29,47 +32,95 @@ import {
   listPendingDrafts,
 } from '../../src/repository/listingsRepo';
 import { startMahalleRealtime, syncMahalle } from '../../src/repository/syncRepo';
-import { colors, radii, spacing } from '../../src/theme';
+import { colors, radii, spacing, touch } from '../../src/theme';
 import type { Draft, Listing } from '../../src/types';
 
 export default function IlanlarimScreen() {
   const locale = useUiLocale((s) => s.locale);
   const setLocale = useUiLocale((s) => s.setLocale);
   const setLocalSession = useSessionStore((s) => s.setLocal);
+  const patchSession = useSessionStore((s) => s.patch);
   const [items, setItems] = useState<Listing[]>([]);
   const [pending, setPending] = useState<Draft[]>([]);
   const [mahalleId, setMahalleId] = useState<string | null>(null);
+  const [mahalleVerified, setMahalleVerified] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
+  const [verifyBusy, setVerifyBusy] = useState(false);
   const [unreadById, setUnreadById] = useState<Record<string, number>>({});
   const [disasterOn, setDisasterOn] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const loadGenRef = useRef(0);
+  const verifiedEpoch = useRef(0);
+  const verifyLock = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const load = useCallback(async () => {
-    const s = await getSession();
-    if (s.mahalleId) {
-      setMahalleId(s.mahalleId);
-      const net = await Network.getNetworkStateAsync();
-      const online = !!net.isConnected && net.isInternetReachable !== false;
-      if (online) {
-        await flushPendingDrafts({
-          uid: s.uid,
-          displayName: s.displayName,
-          mahalleId: s.mahalleId,
-        });
-        await syncMahalle(s.mahalleId);
+    const gen = ++loadGenRef.current;
+    const epoch = verifiedEpoch.current;
+    const current = () => mountedRef.current && gen === loadGenRef.current;
+    try {
+      const s = await getSession();
+      if (!current()) return;
+      if (verifiedEpoch.current === epoch) setMahalleVerified(s.mahalleVerified === true);
+      if (s.mahalleId) {
+        setMahalleId(s.mahalleId);
+        let online = false;
+        try {
+          const net = await withTimeout(Network.getNetworkStateAsync(), 4_000, 'online-timeout');
+          online = !!net.isConnected && net.isInternetReachable !== false;
+        } catch (e) {
+          reportSilent(e, { where: 'ilanlarim.online' });
+        }
+        if (!current()) return;
+        if (online) {
+          try {
+            await flushPendingDrafts({
+              uid: s.uid,
+              displayName: s.displayName,
+              mahalleId: s.mahalleId,
+            });
+          } catch (e) {
+            reportSilent(e, { where: 'ilanlarim.flushDrafts' });
+          }
+          if (!current()) return;
+          try {
+            await syncMahalle(s.mahalleId);
+          } catch (e) {
+            reportSilent(e, { where: 'ilanlarim.syncMahalle' });
+          }
+        }
       }
-    }
-    const owned = await listByAuthor(s.uid);
-    setItems(owned);
-    setPending(await listPendingDrafts());
-    setPushEnabled(await isPushEnabledLocally());
-    setDisasterOn(s.disasterMode === true || (await readDisasterModeFlag()));
-    if (s.mahalleId) {
-      setUnreadById(await unreadCountsForOwnedListings(s.uid, s.mahalleId, owned));
-    } else {
-      setUnreadById({});
+      if (!current()) return;
+      const owned = await listByAuthor(s.uid);
+      if (!current()) return;
+      setItems(owned);
+      const drafts = await listPendingDrafts();
+      if (!current()) return;
+      setPending(drafts);
+      const pushOn = await isPushEnabledLocally();
+      if (!current()) return;
+      setPushEnabled(pushOn);
+      const disaster = s.disasterMode === true || (await readDisasterModeFlag());
+      if (!current()) return;
+      setDisasterOn(disaster);
+      if (s.mahalleId) {
+        const unread = await unreadCountsForOwnedListings(s.uid, s.mahalleId, owned);
+        if (!current()) return;
+        setUnreadById(unread);
+      } else {
+        setUnreadById({});
+      }
+    } catch (e) {
+      reportSilent(e, { where: 'ilanlarim.load' });
     }
   }, []);
 
@@ -95,6 +146,33 @@ export default function IlanlarimScreen() {
       toast(e instanceof Error ? e.message : t('common.failed'));
     } finally {
       setDeleteBusy(false);
+    }
+  }
+
+  async function verifyMahalleOptional() {
+    if (verifyLock.current || mahalleVerified) return;
+    verifyLock.current = true;
+    const toast = useUiToastStore.getState().show;
+    setVerifyBusy(true);
+    try {
+      const s = await getSession();
+      const result = await verifySessionMahalleWithGps(s);
+      if (!mountedRef.current) return;
+      if (result.ok) {
+        await patchSession({ mahalleVerified: true });
+        if (!mountedRef.current) return;
+        verifiedEpoch.current += 1;
+        setMahalleVerified(true);
+        toast(t('mahalleHome.verifyOk'));
+        return;
+      }
+      toast(result.message || t('mahalleSec.locUnknown'));
+    } catch (e) {
+      reportSilent(e, { where: 'ilanlarim.verifyMahalle' });
+      if (mountedRef.current) toast(t('mahalleSec.locTimeout'));
+    } finally {
+      verifyLock.current = false;
+      if (mountedRef.current) setVerifyBusy(false);
     }
   }
 
@@ -126,7 +204,7 @@ export default function IlanlarimScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      void load();
     }, [load]),
   );
 
@@ -160,9 +238,10 @@ export default function IlanlarimScreen() {
       )}
 
       <FlatList
+        style={styles.list}
         data={items}
         keyExtractor={(i) => i.id}
-        contentContainerStyle={{ padding: spacing.md, paddingBottom: 40 }}
+        contentContainerStyle={{ padding: spacing.md, paddingBottom: 40, flexGrow: 1 }}
         initialNumToRender={6}
         maxToRenderPerBatch={8}
         windowSize={7}
@@ -210,6 +289,32 @@ export default function IlanlarimScreen() {
             <AppText variant="caption" style={{ marginTop: 6, color: colors.mutedSoft }}>
               {t('ilanlarim.locationOff')}
             </AppText>
+            {mahalleId ? (
+              <View style={{ marginTop: 12 }}>
+                <AppText variant="bodyStrong" style={{ fontSize: 13 }}>
+                  {t('ilanlarim.verifyOptionalTitle')}
+                </AppText>
+                <AppText variant="caption" style={{ color: colors.mutedSoft, marginTop: 4 }}>
+                  {mahalleVerified
+                    ? t('ilanlarim.verifyOptionalDone')
+                    : t('ilanlarim.verifyOptionalHint')}
+                </AppText>
+                {!mahalleVerified ? (
+                  <View style={{ marginTop: 10 }}>
+                    <SecondaryButton
+                      label={
+                        verifyBusy
+                          ? t('ilanlarim.verifyOptionalBusy')
+                          : t('ilanlarim.verifyOptionalAction')
+                      }
+                      onPress={() => {
+                        void verifyMahalleOptional();
+                      }}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
             <AppText variant="caption" style={{ color: colors.mutedSoft, marginTop: 4 }}>
               {pushEnabled ? t('ilanlarim.pushOn') : t('ilanlarim.pushOff')}
             </AppText>
@@ -296,13 +401,13 @@ export default function IlanlarimScreen() {
             {item.status !== 'completed' && (
               <View style={{ marginBottom: spacing.md, marginTop: -2, gap: 8 }}>
                 <View style={styles.ownerRow}>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <SecondaryButton
                       label={t('ilanlarim.edit')}
                       onPress={() => router.push(`/ilan/${item.id}/duzenle` as Href)}
                     />
                   </View>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <SecondaryButton
                       label={t('ilanlarim.detail')}
                       onPress={() => router.push(`/ilan/${item.id}` as Href)}
@@ -338,6 +443,7 @@ export default function IlanlarimScreen() {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: colors.canvas },
+  list: { flex: 1, minHeight: 0 },
   pendingBox: {
     margin: spacing.md,
     marginBottom: 0,
@@ -373,12 +479,14 @@ const styles = StyleSheet.create({
   privacyTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   localeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   localeChip: {
+    minHeight: touch.min,
     borderWidth: 1,
     borderColor: colors.line,
     borderRadius: radii.md,
     paddingHorizontal: 12,
     paddingVertical: 8,
     backgroundColor: colors.white,
+    justifyContent: 'center',
   },
   localeChipOn: {
     borderColor: colors.offer,

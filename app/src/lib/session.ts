@@ -124,6 +124,7 @@ export async function ensureSessionToken(): Promise<Session> {
     const created = await createSession({
       displayName: session.displayName,
       mahalleId: session.mahalleId,
+      uid: session.uid,
     });
     const next = mergeApiSession(session, created);
     await persistSession(next);
@@ -153,6 +154,7 @@ async function pushSessionToApi(session: Session): Promise<void> {
         const created = await createSession({
           displayName: withToken.displayName,
           mahalleId: withToken.mahalleId,
+          uid: withToken.uid,
         });
         const next = mergeApiSession(withToken, created);
         await persistSession(next);
@@ -162,6 +164,7 @@ async function pushSessionToApi(session: Session): Promise<void> {
       }
       return;
     }
+    reportSilent(e, { where: 'session.pushSessionToApi' });
   }
 }
 
